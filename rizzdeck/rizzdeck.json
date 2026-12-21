@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "tool": "tracehound",
+  "version": "0.1.0",
+  "configDefaults": {
+    "limit": 50,
+    "dir": "~/.local/state/cmon-logging"
+  },
+  "skills": [
+    {
+      "id": "use-tracehound",
+      "license": "FSL-1.1-ALv2",
+      "title": "Using `tracehound`",
+      "description": {
+        "base": "Use the tracehound CLI to read the cmon-logging archives of a machine - the runs, the lines of a session, the lines of a trace, the problems, the summary, the lanes of the sibling tools and the anonymized export - instead of grepping the log files by hand."
+      },
+      "rizzplay": {
+        "always": false,
+        "priority": "normal",
+        "triggers": [
+          {
+            "tools": [
+              "tracehound"
+            ]
+          },
+          {
+            "promptMatches": "tracehound|cmon-logging"
+          }
+        ],
+        "forms": {
+          "brief": "Read the archives of the machine with tracehound instead of grepping the log files by hand.",
+          "nudge": "The archives of the machine are read with tracehound."
+        }
+      },
+      "sections": [
+        {
+          "id": "what-it-is",
+          "heading": "What `tracehound` is",
+          "slices": [
+            {
+              "file": "slices/overview.md"
+            }
+          ]
+        },
+        {
+          "id": "when-to-use-it",
+          "heading": "When to use it",
+          "slices": [
+            {
+              "file": "slices/when-to-use.md"
+            }
+          ]
+        },
+        {
+          "id": "the-commands",
+          "heading": "The commands",
+          "slices": [
+            {
+              "file": "slices/commands.md"
+            },
+            {
+              "file": "slices/options.md"
+            }
+          ]
+        },
+        {
+          "id": "the-way-an-agent-works-with-it",
+          "heading": "The way an agent works with it",
+          "slices": [
+            {
+              "file": "slices/workflow.md"
+            }
+          ]
+        },
+        {
+          "id": "the-lanes-of-the-sibling-tools",
+          "heading": "The lanes of the sibling tools",
+          "slices": [
+            {
+              "file": "slices/siblings.md"
+            }
+          ]
+        },
+        {
+          "id": "the-anonymized-export",
+          "heading": "The anonymized export",
+          "slices": [
+            {
+              "file": "slices/export.md"
+            }
+          ]
+        },
+        {
+          "id": "the-archives-it-reads",
+          "heading": "The archives it reads",
+          "slices": [
+            {
+              "file": "slices/archives.md"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

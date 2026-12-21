@@ -1,0 +1,201 @@
+/**
+ * The skills of tracehound: the deck of the tool, compiled and installed through the rizzler.
+ *
+ * The deck in `rizzdeck/` is the one source of the skill `use-tracehound`. The rizzler owns the
+ * delivery: it compiles the deck, writes the skill files into the skill folder of every IDE that
+ * rizzstructions does not serve, keeps the record of the files it wrote, and leaves the skill
+ * folders of the IDEs that rizzstructions serves to rizzstructions.
+ *
+ * tracehound keeps what only it knows: the folder of its deck and the skills the deck holds.
+ */
+import { existsSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+import { detectInstalledIdes, skillAreaDir, type AgenticIde } from "@cmoniq/cmoniq-ide-adapter"
+import {
+  checkToolSkills,
+  installToolSkills,
+  loadRizzdeck,
+  removeToolSkills,
+  validateRizzdeck,
+  type Rizzdeck,
+  type SkillCheckReport,
+  type SkillInstallReport,
+  type SkillRemoveReport,
+  type SkillTarget,
+} from "@cmoniq/cmoniq-rizzler"
+
+/** The name of the tool in the registry of the tools of the machine. */
+const TOOL_NAME = "tracehound"
+
+/** The name of the folder that holds the deck of a tool. */
+const DECK_FOLDER_NAME = "rizzdeck"
+
+/** The name of the file that holds the deck of a tool. */
+const DECK_FILE_NAME = "rizzdeck.json"
+
+/** The folder of the deck of the tool, when the package holds one. */
+export function deckFolder(start: string = dirname(fileURLToPath(import.meta.url))): string | undefined {
+  let folder = start
+  for (let depth = 0; depth < 6; depth += 1) {
+    const candidate = join(folder, DECK_FOLDER_NAME)
+    if (existsSync(join(candidate, DECK_FILE_NAME))) return candidate
+    const parent = dirname(folder)
+    if (parent === folder) return undefined
+    folder = parent
+  }
+  return undefined
+}
+
+/**
+ * The deck of tracehound, read and checked.
+ *
+ * A deck that does not hold together is refused by the validation of the rizzler, so a broken
+ * deck never reaches the skill folders of the machine.
+ */
+export function tracehoundDeck(folder?: string): Rizzdeck {
+  const path = folder ?? deckFolder()
+  if (path === undefined) {
+    throw new Error(
+      [
+        "ERROR: the deck of tracehound is not there.",
+        `  The folder ${DECK_FOLDER_NAME} with the file ${DECK_FILE_NAME} belongs to the package of the tool.`,
+      ].join("\n"),
+    )
+  }
+  const deck = loadRizzdeck(path)
+  validateRizzdeck(deck)
+  return deck
+}
+
+/**
+ * The skill folders the skills are written into.
+ *
+ * Without an IDE the folders of every IDE that is installed on the machine are the targets; with
+ * one IDE only its folder is.
+ */
+export function skillTargets(ide: AgenticIde | undefined, env: NodeJS.ProcessEnv = process.env): SkillTarget[] {
+  const ides = ide === undefined ? detectInstalledIdes(env) : [ide]
+  return ides.map((id) => ({ id, dir: skillAreaDir(id, env) }))
+}
+
+/** What a caller asks for when it installs, checks or removes the skills. */
+export interface SkillCommandInput {
+  /** The IDE the command works on; without one every IDE of the machine. */
+  readonly ide?: AgenticIde
+  /** Write nothing; the report still says what would happen. */
+  readonly dryRun?: boolean
+  /** The environment of the machine. */
+  readonly env?: NodeJS.ProcessEnv
+  /** The folder of the deck; without one the deck of the package. */
+  readonly deckFolder?: string
+}
+
+/** The IDEs a command works on. */
+function idesOf(ide: AgenticIde | undefined, env: NodeJS.ProcessEnv): AgenticIde[] {
+  return ide === undefined ? detectInstalledIdes(env) : [ide]
+}
+
+/**
+ * Install the skills of tracehound into the skill folders of the machine.
+ *
+ * The rizzler installs the skills of the tool: it writes the skill files into the IDEs that
+ * rizzstructions does not serve, writes the rizzplay of the tool into the store of the machine
+ * where rizzstructions does serve them, and records in the registry of the tools what it wrote.
+ */
+export function installTracehoundSkills(input: SkillCommandInput = {}): SkillInstallReport {
+  const env = input.env ?? process.env
+  const folder = input.deckFolder ?? deckFolder()
+  const deck = tracehoundDeck(folder)
+  const report = installToolSkills({
+    tool: TOOL_NAME,
+    deck,
+    ...(folder === undefined ? {} : { deckFolder: folder }),
+    ides: idesOf(input.ide, env),
+    env,
+    ...(input.dryRun === true ? { dryRun: true } : {}),
+  })
+  return {
+    skills: deck.skills.map((skill) => skill.id),
+    written: report.written,
+    unchanged: report.unchanged,
+    kept: report.kept,
+    removed: report.removed,
+  }
+}
+
+/**
+ * Check the installed skills of tracehound against the deck of the tool.
+ *
+ * The check asks the machine what it holds: the skill file the deck gives and the folder lacks,
+ * the skill file whose text differs and the skill file of a skill the deck no longer gives. An IDE
+ * that rizzstructions serves holds no skill file of tracehound, and the check says so.
+ */
+export function checkTracehoundSkills(input: SkillCommandInput = {}): SkillCheckReport {
+  const env = input.env ?? process.env
+  const folder = input.deckFolder ?? deckFolder()
+  const deck = tracehoundDeck(folder)
+  const report = checkToolSkills({
+    tool: TOOL_NAME,
+    deck,
+    ...(folder === undefined ? {} : { deckFolder: folder }),
+    ides: idesOf(input.ide, env),
+    env,
+  })
+  return {
+    upToDate: report.upToDate,
+    skills: deck.skills.map((skill) => skill.id),
+    missing: report.missing,
+    outdated: report.outdated,
+    stale: report.stale,
+  }
+}
+
+/**
+ * Remove the installed skills of tracehound from the skill folders of the machine.
+ *
+ * The rizzler removes what it wrote: the skill files of the tool and the rizzplay of the tool, and
+ * the record of the tool in the registry of the tools.
+ */
+export function removeTracehoundSkills(input: SkillCommandInput = {}): SkillRemoveReport {
+  const env = input.env ?? process.env
+  const deck = tracehoundDeck(input.deckFolder)
+  const report = removeToolSkills({
+    tool: TOOL_NAME,
+    env,
+    ...(input.dryRun === true ? { dryRun: true } : {}),
+  })
+  return {
+    skills: deck.skills.map((skill) => skill.id),
+    removed: report.removed,
+    absent: report.absent,
+  }
+}
+
+/** The report of an installation, as the reader reads it. */
+export function renderSkillInstall(report: SkillInstallReport): string {
+  return [
+    `the skills of tracehound: ${report.written.length} written, ${report.unchanged.length} in step, ${report.removed.length} removed.`,
+    ...report.written.map((path) => `  written: ${path}`),
+    ...report.removed.map((path) => `  removed: ${path}`),
+  ].join("\n")
+}
+
+/** The report of a check, as the reader reads it. */
+export function renderSkillCheck(report: SkillCheckReport): string {
+  if (report.upToDate) return "the skills of tracehound are in step with the skill folders of the machine."
+  return [
+    "the skills of tracehound and the skill folders of the machine differ:",
+    ...report.missing.map((path) => `  missing: ${path}`),
+    ...report.outdated.map((path) => `  outdated: ${path}`),
+    ...report.stale.map((path) => `  stale: ${path}`),
+  ].join("\n")
+}
+
+/** The report of a removal, as the reader reads it. */
+export function renderSkillRemove(report: SkillRemoveReport): string {
+  return [
+    `the skills of tracehound: ${report.removed.length} removed, ${report.absent.length} were not there.`,
+    ...report.removed.map((path) => `  removed: ${path}`),
+  ].join("\n")
+}

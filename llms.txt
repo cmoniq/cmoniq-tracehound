@@ -1,0 +1,22 @@
+# @cmoniq/cmoniq-tracehound
+
+> Follow every agent run, session, warning, and sibling-tool timeline from one read-only CLI — and export zero-PII diagnostics without ever mutating a log or store.
+
+Read-only agent-first CLI and TypeScript library for inspecting `cmon-logging` archives (`.log` and `.jsonl`), composing optional read-only sibling-tool JSON lanes (`--siblings`), and exporting allowlist-only anonymized diagnostics (`export-diagnostics --anonymized`).
+
+## Documentation
+- [README](README.md): Overview, capabilities at a glance, quick start, and Cmoniq companions.
+- [Quickstart](docs/quickstart.md): 5-minute install, copy-paste agent setup prompt, core queries, sibling lanes, anonymized export, and IDE skill installation.
+- [Technical Reference](docs/reference.md): Complete CLI commands and flags, exit codes, JSON output schemas, sibling-lane protocol, allowlist-only export schema, and TypeScript exports.
+
+## Agent Skill
+- [use-tracehound](skills/use-tracehound/SKILL.md): Compiled agent skill instructing coding agents to query archives with `tracehound` instead of grepping raw log files.
+
+## Core Commands
+- `tracehound runs [--since <window>] [--program <name>] [--limit <n>] [--json]`
+- `tracehound session <id> [--siblings] [--since <window>] [--program <name>] [--limit <n>] [--json]`
+- `tracehound trace <id> [--siblings] [--since <window>] [--program <name>] [--limit <n>] [--json]`
+- `tracehound problems [--since <window>] [--program <name>] [--limit <n>] [--json]`
+- `tracehound summary [--since <window>] [--program <name>] [--json]`
+- `tracehound export-diagnostics --anonymized [--dir <path>] [--since <window>] [--program <name>] [--json]`
+- `tracehound install-skill | check-skill | remove-skill [--ide <ide>] [--dry-run] [--json]`

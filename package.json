@@ -1,0 +1,60 @@
+{
+  "name": "@cmoniq/cmoniq-tracehound",
+  "version": "0.1.0",
+  "description": "Read-only unified session & cross-tool trace inspector",
+  "license": "FSL-1.1-ALv2",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cmoniq/cmoniq-tracehound.git"
+  },
+  "homepage": "https://github.com/cmoniq/cmoniq-tracehound#readme",
+  "bugs": {
+    "url": "https://github.com/cmoniq/cmoniq-tracehound/issues"
+  },
+  "author": "Simon",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "bin": {
+    "tracehound": "./dist/src/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "files": [
+    "dist/src",
+    "skills",
+    "rizzdeck",
+    "rizzplay",
+    "README.md",
+    "llms.txt",
+    "docs",
+    "assets"
+  ],
+  "scripts": {
+    "build": "npm run build:deps && rm -rf dist/src dist/test && tsc && chmod +x dist/src/cli.js",
+    "build:deps": "node scripts/build-deps.mjs",
+    "compile": "npm run build:deps && rizzler compile",
+    "compile:check": "npm run build:deps && rizzler compile --check",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && if [ -f ../lib/run_tests.mjs ]; then node ../lib/run_tests.mjs dist/test/*.test.js; else node --test --test-concurrency=4 dist/test/*.test.js; fi",
+    "clean": "rm -rf dist"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@cmoniq/cmoniq-config": "^0.2.0",
+    "@cmoniq/cmoniq-ide-adapter": "^0.2.0",
+    "@cmoniq/cmoniq-logging": "^0.3.0",
+    "@cmoniq/cmoniq-redactor": "^0.1.0",
+    "@cmoniq/cmoniq-rizzler": "^0.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}

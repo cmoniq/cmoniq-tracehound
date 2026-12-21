@@ -1,0 +1,179 @@
+/**
+ * The anonymized export: the counts, the timings, the deltas of the tokens and of the bytes, the
+ * cache, the cuts, the names of the programs and the hashes of the ids - and nothing else.
+ */
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+import { after, describe, it } from "node:test"
+import { TELEMETRY_SECRETS, writeTelemetryArchives } from "./fixture/archives.js"
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const CLI = resolve(HERE, "..", "src", "cli.js")
+
+const workDir = mkdtempSync(join(tmpdir(), "tracehound-export-"))
+const archives = writeTelemetryArchives(join(workDir, "archives"))
+
+after(() => {
+  rmSync(workDir, { recursive: true, force: true })
+})
+
+interface CliRun {
+  readonly code: number
+  readonly stdout: string
+  readonly stderr: string
+}
+
+function run(args: readonly string[]): CliRun {
+  const result = spawnSync(process.execPath, [CLI, ...args], {
+    encoding: "utf8",
+    env: { ...process.env, CMON_LOG_DIR: join(workDir, "logs") },
+  })
+  return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr }
+}
+
+interface Export {
+  command: string
+  anonymized: boolean
+  redacted: boolean
+  counts: {
+    programs: number
+    runs: number
+    lines: number
+    errors: number
+    warnings: number
+    sessions: number
+    traces: number
+  }
+  timings: { duration_ms: number; max_duration_ms: number; mean_duration_ms: number; measured: number }
+  tokens: { in: number; out: number; total: number }
+  bytes: { in: number; out: number; total: number }
+  cache: { read_tokens: number; write_tokens: number; hits: number; writes: number }
+  cuts: { total: number; deferred: number }
+  programs: { program: string; lines: number; errors: number; warnings: number }[]
+  sessions: { id: string; lines: number }[]
+  traces: { id: string; lines: number }[]
+}
+
+function sha256(value: string): string {
+  return createHash("sha256").update(value).digest("hex")
+}
+
+describe("the anonymized export", () => {
+  it("carries the counts, the timings, the deltas, the cache and the cuts", () => {
+    const result = run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"])
+    assert.equal(result.code, 0)
+
+    const parsed = JSON.parse(result.stdout) as Export
+    assert.equal(parsed.command, "export-diagnostics")
+    assert.equal(parsed.anonymized, true)
+    assert.equal(parsed.redacted, true)
+
+    assert.deepEqual(parsed.counts, {
+      programs: 2,
+      runs: 2,
+      lines: 3,
+      errors: 1,
+      warnings: 1,
+      sessions: 1,
+      traces: 1,
+    })
+
+    assert.equal(parsed.timings.duration_ms, 84939 + 1200 + 500)
+    assert.equal(parsed.timings.max_duration_ms, 84939)
+    assert.equal(parsed.timings.mean_duration_ms, Math.round((84939 + 1200 + 500) / 3))
+    assert.equal(parsed.timings.measured, 3)
+
+    assert.equal(parsed.tokens.in, 24569 + 1 + 100)
+    assert.equal(parsed.tokens.out, 19928 + 2 + 200)
+    assert.equal(parsed.tokens.total, parsed.tokens.in + parsed.tokens.out)
+
+    assert.equal(parsed.bytes.in, 101430 + 10 + 2048)
+    assert.equal(parsed.bytes.out, 2688181 + 20 + 4096)
+    assert.equal(parsed.bytes.total, parsed.bytes.in + parsed.bytes.out)
+
+    assert.equal(parsed.cache.read_tokens, 624128)
+    assert.equal(parsed.cache.write_tokens, 128 + 512)
+    assert.equal(parsed.cache.hits, 1)
+    assert.equal(parsed.cache.writes, 2)
+
+    assert.equal(parsed.cuts.total, 576 + 1 + 3)
+    assert.equal(parsed.cuts.deferred, 291 + 0 + 1)
+
+    assert.deepEqual(
+      parsed.programs.map((program) => program.program),
+      ["gateway", "office"],
+    )
+  })
+
+  it("names the sessions and the traces by the hash of their id", () => {
+    const result = run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"])
+    assert.equal(result.code, 0)
+
+    const parsed = JSON.parse(result.stdout) as Export
+    assert.equal(parsed.sessions.length, 1)
+    assert.equal(parsed.sessions[0].id, sha256("dev-box:ses_telemetry"))
+    assert.equal(parsed.traces.length, 1)
+    assert.equal(parsed.traces[0].id, sha256("01JTRACETELE"))
+
+    assert.equal(result.stdout.includes("dev-box:ses_telemetry"), false)
+    assert.equal(result.stdout.includes("01JTRACETELE"), false)
+  })
+
+  it("carries no code, no path, no prompt and no hostname", () => {
+    const result = run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"])
+    assert.equal(result.code, 0)
+
+    for (const secret of TELEMETRY_SECRETS) {
+      assert.equal(result.stdout.includes(secret), false, `the export holds "${secret}"`)
+    }
+    // The folder of the archives is a path of the machine: it stays out of the export.
+    assert.equal(result.stdout.includes(archives), false)
+    assert.equal(result.stdout.includes('"dir"'), false)
+  })
+
+  it("goes through the redactor of the family", () => {
+    const redactedRoot = join(workDir, "redacted")
+    mkdirSync(join(redactedRoot, "dev@example.com"), { recursive: true })
+    writeFileSync(
+      join(redactedRoot, "dev@example.com", "20260102_120000_000_dev.jsonl"),
+      `${JSON.stringify({
+        ts: "2026-01-02T12:00:00.000Z",
+        level: "INFO",
+        program: "dev@example.com",
+        pid: 4242,
+        caller: "dev:run:1",
+        user: "tester",
+        cmon_trace: "01JTRACEREDACT",
+        event: "dev.run.started",
+        msg: "the run started",
+        fields: { duration_ms: 10 },
+      })}\n`,
+      "utf8",
+    )
+
+    const result = run(["export-diagnostics", "--anonymized", "--dir", redactedRoot, "--json"])
+    assert.equal(result.code, 0)
+    // The redactor of the family catches the name of the program, the allowlist lets it through.
+    assert.match(result.stdout, /\[REDACTED\]/)
+    assert.equal(result.stdout.includes("dev@example.com"), false)
+  })
+
+  it("refuses the export without the flag that makes it anonymized", () => {
+    const result = run(["export-diagnostics", "--dir", archives, "--json"])
+    assert.equal(result.code, 2)
+    assert.match(result.stderr, /^REFUSED:/m)
+    assert.match(result.stderr, /--anonymized/)
+  })
+
+  it("refuses the flag of the export on a command that has no export", () => {
+    const result = run(["summary", "--dir", archives, "--anonymized"])
+    assert.equal(result.code, 2)
+    assert.match(result.stderr, /^REFUSED:/m)
+    assert.match(result.stderr, /"--anonymized"/)
+  })
+})
