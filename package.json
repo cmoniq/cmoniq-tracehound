@@ -35,7 +35,7 @@
     "assets"
   ],
   "scripts": {
-    "build": "npm run build:deps && rm -rf dist/src dist/test && tsc && chmod +x dist/src/cli.js",
+    "build": "npm run build:deps && if [ -f ../lib/build_atomic.mjs ]; then node ../lib/build_atomic.mjs; else tsc && chmod +x dist/src/cli.js; fi",
     "build:deps": "node scripts/build-deps.mjs",
     "compile": "npm run build:deps && rizzler compile",
     "compile:check": "npm run build:deps && rizzler compile --check",
