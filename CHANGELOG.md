@@ -1,3 +1,22 @@
 # Changelog
 
 All notable changes to `@cmoniq/cmoniq-tracehound` are documented in this file.
+
+## 0.2.0 - 2026-12-21
+
+### Added
+
+- Read-only archive inspection (`runs`, `session`, `trace`, `problems`, `summary`) across `.log` and `.jsonl` archives with recorded `build_id` provenance.
+- Optional `--siblings` read-only sibling-tool lanes for inspecting cross-tool session context.
+- Allowlist-only `export-diagnostics --anonymized` with a second redactor gate and zero network calls.
+- Compiled `use-tracehound` skill (`install-skill`, `check-skill`, `remove-skill`) across OpenCode, Claude Code, Codex, and Antigravity.
+- Public Tier 2 kit (`README.md`, `docs/quickstart.md`, `docs/reference.md`, `llms.txt`, and `assets/`).
+
+### Changed
+
+- Resolved tool registry and archive state roots via `@cmoniq/cmoniq-config`.
+- CLI refusals name the invalid value and provide a runnable recovery command.
+
+### Fixed
+
+- `rattorney` sibling lane queries read-only JSON status cleanly.
