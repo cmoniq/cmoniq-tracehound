@@ -280,14 +280,14 @@ function groupFor(groups: Map<string, Group>, key: string): Group {
   return fresh
 }
 
-/**
- * The export of the lines, before the redactor.
- *
- * The lines are the ones the command line selected: the window and the program of the command
- * line are already applied to them. Every line is read once, and the numbers of the line go to
- * the groups it belongs to.
- */
-export function buildExport(lines: readonly ArchiveLine[], limit: number): DiagnosticsExport {
+/** Streaming aggregator for allowlist-only diagnostics exports. */
+export interface ExportAccumulator {
+  add(line: ArchiveLine): void
+  finish(limit: number): DiagnosticsExport
+}
+
+/** Creates a constant-line-overhead accumulator that aggregates lines in one pass. */
+export function createExportAccumulator(): ExportAccumulator {
   const programs = new Map<string, Group>()
   const sessions = new Map<string, Group>()
   const traces = new Map<string, Group>()
@@ -295,85 +295,95 @@ export function buildExport(lines: readonly ArchiveLine[], limit: number): Diagn
   let measured = 0
   let maxDuration = 0
 
-  for (const line of lines) {
-    const telemetry = telemetryOf(line)
-    addToGroup(totals, line, telemetry)
-    addToGroup(groupFor(programs, line.program), line, telemetry)
-    if (line.sessionKey !== null) {
-      addToGroup(groupFor(sessions, line.sessionKey), line, telemetry)
-    }
-    if (line.trace !== null) {
-      addToGroup(groupFor(traces, line.trace), line, telemetry)
-    }
-    if (telemetry.has_duration) {
-      measured += 1
-      if (telemetry.duration_ms > maxDuration) maxDuration = telemetry.duration_ms
-    }
-  }
-
-  const programList = [...programs.entries()]
-    .map(([program, group]) => programMetricsOf(program, group))
-    .sort((left, right) => (left.program < right.program ? -1 : left.program > right.program ? 1 : 0))
-
-  const idList = (groups: Map<string, Group>): IdMetrics[] =>
-    [...groups.entries()]
-      .map(([id, group]) => idMetricsOf(id, group))
-      .sort((left, right) => right.lines - left.lines || (left.id < right.id ? -1 : 1))
-
-  const meanDuration =
-    measured === 0 ? 0 : Math.round(totals.telemetry.duration_ms / measured)
-
   return {
-    command: "export-diagnostics",
-    anonymized: true,
-    redacted: true,
-    counts: {
-      programs: programs.size,
-      runs: totals.archives.size,
-      lines: totals.lines,
-      errors: totals.errors,
-      warnings: totals.warnings,
-      sessions: sessions.size,
-      traces: traces.size,
+    add(line: ArchiveLine): void {
+      const telemetry = telemetryOf(line)
+      addToGroup(totals, line, telemetry)
+      addToGroup(groupFor(programs, line.program), line, telemetry)
+      if (line.sessionKey !== null) {
+        addToGroup(groupFor(sessions, line.sessionKey), line, telemetry)
+      }
+      if (line.trace !== null) {
+        addToGroup(groupFor(traces, line.trace), line, telemetry)
+      }
+      if (telemetry.has_duration) {
+        measured += 1
+        if (telemetry.duration_ms > maxDuration) maxDuration = telemetry.duration_ms
+      }
     },
-    timings: {
-      duration_ms: totals.telemetry.duration_ms,
-      max_duration_ms: maxDuration,
-      mean_duration_ms: meanDuration,
-      measured,
+    finish(limit: number): DiagnosticsExport {
+      const programList = [...programs.entries()]
+        .map(([program, group]) => programMetricsOf(program, group))
+        .sort((left, right) => (left.program < right.program ? -1 : left.program > right.program ? 1 : 0))
+
+      const idList = (groups: Map<string, Group>): IdMetrics[] =>
+        [...groups.entries()]
+          .map(([id, group]) => idMetricsOf(id, group))
+          .sort((left, right) => right.lines - left.lines || (left.id < right.id ? -1 : 1))
+
+      const meanDuration =
+        measured === 0 ? 0 : Math.round(totals.telemetry.duration_ms / measured)
+
+      return {
+        command: "export-diagnostics",
+        anonymized: true,
+        redacted: true,
+        counts: {
+          programs: programs.size,
+          runs: totals.archives.size,
+          lines: totals.lines,
+          errors: totals.errors,
+          warnings: totals.warnings,
+          sessions: sessions.size,
+          traces: traces.size,
+        },
+        timings: {
+          duration_ms: totals.telemetry.duration_ms,
+          max_duration_ms: maxDuration,
+          mean_duration_ms: meanDuration,
+          measured,
+        },
+        tokens: {
+          in: totals.telemetry.tokens_in,
+          out: totals.telemetry.tokens_out,
+          total: totals.telemetry.tokens_in + totals.telemetry.tokens_out,
+        },
+        bytes: {
+          in: totals.telemetry.bytes_in,
+          out: totals.telemetry.bytes_out,
+          total: totals.telemetry.bytes_in + totals.telemetry.bytes_out,
+        },
+        cache: {
+          read_tokens: totals.telemetry.cache_read_tokens,
+          write_tokens: totals.telemetry.cache_write_tokens,
+          hits: totals.telemetry.cache_hits,
+          writes: totals.telemetry.cache_writes,
+        },
+        cuts: {
+          total: totals.telemetry.cuts,
+          deferred: totals.telemetry.cuts_deferred,
+        },
+        programs: programList.slice(0, limit),
+        sessions: idList(sessions).slice(0, limit),
+        traces: idList(traces).slice(0, limit),
+      }
     },
-    tokens: {
-      in: totals.telemetry.tokens_in,
-      out: totals.telemetry.tokens_out,
-      total: totals.telemetry.tokens_in + totals.telemetry.tokens_out,
-    },
-    bytes: {
-      in: totals.telemetry.bytes_in,
-      out: totals.telemetry.bytes_out,
-      total: totals.telemetry.bytes_in + totals.telemetry.bytes_out,
-    },
-    cache: {
-      read_tokens: totals.telemetry.cache_read_tokens,
-      write_tokens: totals.telemetry.cache_write_tokens,
-      hits: totals.telemetry.cache_hits,
-      writes: totals.telemetry.cache_writes,
-    },
-    cuts: {
-      total: totals.telemetry.cuts,
-      deferred: totals.telemetry.cuts_deferred,
-    },
-    programs: programList.slice(0, limit),
-    sessions: idList(sessions).slice(0, limit),
-    traces: idList(traces).slice(0, limit),
   }
 }
 
-/**
- * The export of the lines, through the redactor of the family.
- *
- * The allowlist holds no key of the redactor and no free text, so the redactor leaves the
- * payload as it is - the cast records that the two gates agree.
- */
+/** The export of the selected lines, before redaction. */
+export function buildExport(lines: readonly ArchiveLine[], limit: number): DiagnosticsExport {
+  const accumulator = createExportAccumulator()
+  for (const line of lines) accumulator.add(line)
+  return accumulator.finish(limit)
+}
+
+/** Passes a built diagnostics export through the family redactor. */
+export function redactExport(report: DiagnosticsExport): DiagnosticsExport {
+  return redactObject(report) as DiagnosticsExport
+}
+
+/** The allowlist-only export, scrubbed by the family redactor. */
 export function anonymizedExport(lines: readonly ArchiveLine[], limit: number): DiagnosticsExport {
-  return redactObject(buildExport(lines, limit)) as DiagnosticsExport
+  return redactExport(buildExport(lines, limit))
 }

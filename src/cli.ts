@@ -10,19 +10,8 @@ import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { xdgStateHome } from "@cmoniq/cmoniq-config"
 import { createLogger, type Logger } from "@cmoniq/cmoniq-logging"
-import { scanArchives } from "./archives.js"
-import { anonymizedExport } from "./diagnostics.js"
 import { parseCommandLine, type TracehoundOptions } from "./options.js"
-import {
-  filteredLines,
-  problemsResult,
-  runsResult,
-  sessionResult,
-  summaryResult,
-  traceResult,
-  type QueryContext,
-  type QueryResult,
-} from "./queries.js"
+import type { LinesResult, QueryResult } from "./queries.js"
 import {
   badSinceRefusal,
   missingAnonymizedRefusal,
@@ -42,8 +31,9 @@ import {
 } from "./skills.js"
 import { AGENTIC_IDES } from "@cmoniq/cmoniq-ide-adapter"
 import { composeSiblingLanes, type LaneResult } from "./siblings.js"
+import { executeStreamingQuery } from "./stream-queries.js"
 import { parseSince } from "./time-window.js"
-import { commandUsage, rootUsage, type CommandName } from "./usage.js"
+import { commandUsage, rootUsage } from "./usage.js"
 
 /** The exit code of a command line that was used wrongly. */
 export const EXIT_USAGE = 2
@@ -88,28 +78,10 @@ function registryRefusal(cause: unknown): string {
   return `REFUSED: the registry of the tools of the machine cannot be read.\n${message}`
 }
 
-function queryResult(
-  command: CommandName,
-  context: QueryContext,
-  id: string | undefined,
-  lanes: readonly LaneResult[] | undefined,
-): QueryResult {
-  switch (command) {
-    case "runs":
-      return runsResult(context)
-    case "session":
-      return sessionResult(context, id ?? "", lanes)
-    case "trace":
-      return traceResult(context, id ?? "", lanes)
-    case "problems":
-      return problemsResult(context)
-    case "summary":
-      return summaryResult(context)
-    case "export-diagnostics":
-      return anonymizedExport(filteredLines(context), context.limit)
-    default:
-      throw new Error(`the command ${command} does not read the archives of the machine.`)
-  }
+/** Attaches composed sibling lanes to a session or trace result. */
+function attachLanes(result: QueryResult, lanes: readonly LaneResult[] | undefined): QueryResult {
+  if (lanes === undefined) return result
+  return { ...(result as LinesResult), lanes }
 }
 
 /**
@@ -215,22 +187,21 @@ export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = p
   })
 
   const scan = logger.outcomeLine("archive", ["dir", "files", "lines"])
-  const scanned = scanArchives(root)
-  scan.set({ dir: root, files: scanned.files, lines: scanned.lines.length })
+  const outcome = executeStreamingQuery({
+    command: parsed.command,
+    root,
+    id: parsed.id,
+    since,
+    program: options.program ?? null,
+    limit: options.limit,
+  })
+  scan.set({ dir: root, files: outcome.files, lines: outcome.lines })
   scan.end("scanned")
 
   // A folder that could not be read leaves its archives out of the answer: the answer would be
   // a lie, so the command fails instead of reporting a smaller machine than the real one.
-  if (scanned.unreadable.length > 0) {
-    return fail(logger, unreadableDirRefusal(scanned.unreadable))
-  }
-
-  const context: QueryContext = {
-    root,
-    lines: scanned.lines,
-    since,
-    program: options.program ?? null,
-    limit: options.limit,
+  if (!outcome.ok) {
+    return fail(logger, unreadableDirRefusal(outcome.unreadable))
   }
 
   let lanes: readonly LaneResult[] | undefined
@@ -249,7 +220,7 @@ export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = p
     compose.end("composed")
   }
 
-  const result = queryResult(parsed.command, context, parsed.id, lanes)
+  const result = attachLanes(outcome.result, lanes)
   logger.cprint("INFO", options.json ? renderJson(result) : renderText(result))
   logger.close(0)
   return 0
