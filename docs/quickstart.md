@@ -90,9 +90,7 @@ The command requires `--anonymized` explicitly (omitting it exits `2`). Output c
 tracehound summary --dir /path/to/cmon-logging --json
 ```
 
----
-
-## Clean Uninstall
+### Clean Uninstall
 
 ```bash
 # 1. Remove installed IDE skills and unregister tracehound from cmoniq-tools.json
