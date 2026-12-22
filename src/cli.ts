@@ -5,9 +5,9 @@
  * The result of a command goes to stdout (as JSON with `--json`), the diagnostics and the
  * refusals go to stderr, and the run itself is logged through cmon-logging.
  */
-import { existsSync, realpathSync } from "node:fs"
-import { join, resolve } from "node:path"
-import { pathToFileURL } from "node:url"
+import { existsSync, readFileSync, realpathSync } from "node:fs"
+import { dirname, join, resolve } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { xdgStateHome } from "@cmoniq/cmoniq-config"
 import { createLogger, type Logger } from "@cmoniq/cmoniq-logging"
 import { parseCommandLine, type TracehoundOptions } from "./options.js"
@@ -152,6 +152,13 @@ function runSkillCommand(
  *
  * The exit code is 0 for a result, 2 for a command line that was used wrongly.
  */
+/** Package version read from package.json (one source per fact). */
+function packageVersion(): string {
+  const manifestPath = resolve(dirname(fileURLToPath(import.meta.url)), "../../package.json")
+  const parsed = JSON.parse(readFileSync(manifestPath, "utf8")) as { version?: unknown }
+  return typeof parsed.version === "string" && parsed.version.trim() !== "" ? parsed.version.trim() : "0.0.0"
+}
+
 export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = process.env): Promise<number> {
   const logger = createLogger({ name: "tracehound", env, consolePrefix: false })
   const parsed = parseCommandLine(argv)
@@ -162,6 +169,11 @@ export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = p
       event: "tracehound.usage.printed",
       command: parsed.command ?? "",
     })
+    logger.close(0)
+    return 0
+  }
+  if (parsed.kind === "version") {
+    logger.cprint("INFO", packageVersion())
     logger.close(0)
     return 0
   }

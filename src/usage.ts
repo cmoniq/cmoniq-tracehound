@@ -158,6 +158,7 @@ export function rootUsage(): string {
   const commands = COMMANDS.map((name) => `  ${name.padEnd(20)}${COMMAND_HELP[name]}`).join("\n")
   return [
     "Usage: tracehound <command> [options]",
+    "       tracehound --version | -V",
     "",
     "Commands:",
     commands,

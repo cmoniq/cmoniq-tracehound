@@ -50,6 +50,15 @@ describe("the folder with the archives", () => {
 })
 
 describe("the usage of the command line", () => {
+  it("prints the package version on --version and -V and leaves with 0", () => {
+    for (const flag of ["--version", "-V"]) {
+      const result = run([flag])
+      assert.equal(result.code, 0, `${flag} failed: ${result.stderr}`)
+      assert.match(result.stdout.trim(), /^\d+\.\d+\.\d+/)
+      assert.equal(result.stderr, "")
+    }
+  })
+
   it("prints the usage on --help and leaves with 0", () => {
     const result = run(["--help"])
     assert.equal(result.code, 0)

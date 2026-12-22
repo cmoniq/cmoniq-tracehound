@@ -41,6 +41,7 @@ export interface TracehoundOptions {
 /** The command line, read. */
 export type ParsedCommandLine =
   | { readonly kind: "help"; readonly command: CommandName | null }
+  | { readonly kind: "version" }
   | {
       readonly kind: "command"
       readonly command: CommandName
@@ -73,6 +74,7 @@ export function parseCommandLine(argv: readonly string[]): ParsedCommandLine {
 
   const first = argv[0]
   if (first === "--help" || first === "-h") return { kind: "help", command: null }
+  if (first === "--version" || first === "-V") return { kind: "version" }
   // The command line of tracehound starts with a command: a flag belongs behind it.
   if (first.startsWith("-")) return { kind: "refusal", message: leadingFlagRefusal(first) }
   if (!isCommand(first)) return { kind: "refusal", message: unknownCommandRefusal(first) }
