@@ -2,6 +2,24 @@
 
 All notable changes to `@cmoniq/cmoniq-tracehound` are documented in this file.
 
+## 0.4.0 - 2026-12-22
+
+### Added
+
+- Add `init`, `update`, `doctor`, and `uninstall --purge` lifecycle commands with deterministic `--json` output, and ship the compiled `install-tracehound` bootstrap skill.
+
+### Changed
+
+- Relicense `@cmoniq/cmoniq-tracehound` from FSL-1.1-ALv2 to Apache-2.0, update package `homepage` to `https://cmoniq.eu/#tool-tracehound`, add thin GitHub Actions CI workflow and live npm/CI badges, and require `@cmoniq/cmoniq-config` `^0.4.0` and `@cmoniq/cmoniq-ide-adapter` `^0.7.0`.
+
+### Fixed
+
+- Refuse the unsupported `--ide` flag on `tracehound uninstall`.
+
+### Documentation
+
+- Document `init`, `update`, `doctor`, and `uninstall --purge`, remove `--ide` from the uninstall reference, align Clean Uninstall instructions, and embed an architecture diagram across `README.md`, `docs/`, and `llms.txt`.
+
 ## 0.3.1 - 2026-12-22
 
 ### changed
