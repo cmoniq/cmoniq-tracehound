@@ -73,7 +73,10 @@ test("tracehound init, doctor --json, update, and uninstall --purge obey the 4-c
     assert.equal(update.status, 0, update.stderr)
     assert.equal((JSON.parse(update.stdout) as { command: string }).command, "update")
 
-    const uninstall = run(machine.env, ["uninstall", "--purge", "--ide", "claude-code", "--json"])
+    const refusedIde = run(machine.env, ["uninstall", "--ide", "claude-code", "--json"])
+    assert.equal(refusedIde.status, 2)
+
+    const uninstall = run(machine.env, ["uninstall", "--purge", "--json"])
     assert.equal(uninstall.status, 0, uninstall.stderr)
     const after = JSON.parse(readFileSync(machine.registryPath, "utf8")) as { tools: Record<string, unknown> }
     assert.equal(after.tools["tracehound"], undefined)

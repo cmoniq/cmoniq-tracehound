@@ -64,7 +64,7 @@ export const COMMAND_FLAGS: Readonly<Record<CommandName, readonly string[]>> = {
   "install-skill": ["--ide", "--dry-run"],
   "check-skill": ["--ide"],
   "remove-skill": ["--ide", "--dry-run"],
-  uninstall: ["--ide", "--purge", "--dry-run"],
+  uninstall: ["--purge", "--dry-run"],
 }
 
 /** Every flag of the tool, the common ones and the ones of the commands. */

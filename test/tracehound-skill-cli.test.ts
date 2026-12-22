@@ -110,7 +110,7 @@ describe("the command line of the skill of tracehound", () => {
     assert.equal(existsSync(skillFile), true)
     assert.ok(readCmoniqToolsRegistry(registryPath).tools["tracehound"])
 
-    const dry = run(["uninstall", "--ide", "opencode", "--dry-run", "--json"])
+    const dry = run(["uninstall", "--dry-run", "--json"])
     assert.equal(dry.code, 0, dry.stderr)
     const dryReport = JSON.parse(dry.stdout) as { ok: boolean; dryRun: boolean; registryRemoved: boolean; removed: string[] }
     assert.equal(dryReport.ok, true)
@@ -120,7 +120,7 @@ describe("the command line of the skill of tracehound", () => {
     assert.equal(existsSync(skillFile), true)
     assert.ok(readCmoniqToolsRegistry(registryPath).tools["tracehound"])
 
-    const removed = run(["uninstall", "--ide", "opencode", "--json"])
+    const removed = run(["uninstall", "--json"])
     assert.equal(removed.code, 0, removed.stderr)
     const report = JSON.parse(removed.stdout) as { ok: boolean; dryRun: boolean; registryRemoved: boolean; removed: string[] }
     assert.equal(report.ok, true)
@@ -135,5 +135,9 @@ describe("the command line of the skill of tracehound", () => {
     const badFlag = run(["uninstall", "--dir", "/tmp/archives"])
     assert.equal(badFlag.code, 2)
     assert.match(badFlag.stderr, /REFUSED/)
+
+    const badIde = run(["uninstall", "--ide", "opencode"])
+    assert.equal(badIde.code, 2)
+    assert.match(badIde.stderr, /REFUSED/)
   })
 })

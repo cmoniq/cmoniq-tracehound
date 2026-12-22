@@ -36,7 +36,7 @@ tracehound <command> [options]
 | `install-skill` | — | `--ide <ide>`, `--dry-run` | Install compiled `skills/use-tracehound/SKILL.md` into IDE skill folders |
 | `check-skill` | — | `--ide <ide>` | Verify installed `use-tracehound` skills match the compiled deck (exits `1` on drift) |
 | `remove-skill` | — | `--ide <ide>`, `--dry-run` | Remove recorded `use-tracehound` skill files from IDE skill folders |
-| `uninstall` | — | `--ide <ide>`, `--purge`, `--dry-run` | Remove installed `use-tracehound` skill files and unregister `tools.tracehound` from `cmoniq-tools.json` |
+| `uninstall` | — | `--purge`, `--dry-run` | Remove installed `use-tracehound` skill files and unregister `tools.tracehound` from `cmoniq-tools.json` |
 
 ### Options
 
