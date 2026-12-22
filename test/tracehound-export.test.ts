@@ -28,10 +28,21 @@ interface CliRun {
   readonly stderr: string
 }
 
-function run(args: readonly string[]): CliRun {
+/**
+ * The doors of a run: `none` leaves the machine alone, `network` closes every network door of
+ * the process, and `redactor` closes the same doors and makes the redactor of the family fail.
+ */
+type Doors = "none" | "network" | "redactor"
+
+function run(args: readonly string[], doors: Doors = "none"): CliRun {
+  const env: NodeJS.ProcessEnv = { ...process.env, CMON_LOG_DIR: join(workDir, "logs") }
+  if (doors !== "none") {
+    env["TRACEHOUND_TEST_DOORS"] = doors
+    env["NODE_OPTIONS"] = `--import ${resolve(HERE, "fixture", "offline.js")}`
+  }
   const result = spawnSync(process.execPath, [CLI, ...args], {
     encoding: "utf8",
-    env: { ...process.env, CMON_LOG_DIR: join(workDir, "logs") },
+    env,
   })
   return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr }
 }
@@ -175,5 +186,49 @@ describe("the anonymized export", () => {
     assert.equal(result.code, 2)
     assert.match(result.stderr, /^REFUSED:/m)
     assert.match(result.stderr, /"--anonymized"/)
+  })
+
+  it("filters the export by the window of --since", () => {
+    const result = run([
+      "export-diagnostics",
+      "--anonymized",
+      "--dir",
+      archives,
+      "--since",
+      "2026-01-02T10:00:01Z",
+      "--json",
+    ])
+    assert.equal(result.code, 0)
+
+    // The line of the gateway at 10:00:00 falls out of the window, the office line at 11:00 stays.
+    const parsed = JSON.parse(result.stdout) as Export
+    assert.equal(parsed.counts.lines, 2)
+    assert.equal(parsed.counts.programs, 2)
+    assert.equal(parsed.counts.errors, 1)
+    assert.equal(parsed.counts.warnings, 1)
+    assert.equal(parsed.tokens.in, 1 + 100)
+    assert.equal(parsed.timings.duration_ms, 1200 + 500)
+    assert.equal(parsed.timings.measured, 2)
+  })
+
+  it("writes the export as JSON on stdout and exits with 0 while every network door is closed", () => {
+    const result = run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"], "network")
+    assert.equal(result.code, 0)
+
+    // The doors of the network are closed for the whole run: a call that slipped into the export
+    // would have failed the run.
+    const parsed = JSON.parse(result.stdout) as Export
+    assert.equal(parsed.command, "export-diagnostics")
+    assert.equal(parsed.anonymized, true)
+    assert.equal(parsed.redacted, true)
+    assert.equal(parsed.counts.lines, 3)
+  })
+
+  it("writes no export and reports the failure when the redactor of the family fails", () => {
+    const result = run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"], "redactor")
+    assert.notEqual(result.code, 0)
+    assert.equal(result.stdout.trim(), "")
+    assert.match(result.stderr, /^ERROR:/m)
+    assert.match(result.stderr, /redactor/)
   })
 })

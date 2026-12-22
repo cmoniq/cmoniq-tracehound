@@ -166,6 +166,32 @@ export function unreadableDirRefusal(folders: readonly string[]): string {
   ].join("\n")
 }
 
+/** Raised when `@cmoniq/cmoniq-redactor` fails so the CLI refuses without writing an unredacted export. */
+export class RedactorFailure extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause))
+    this.name = "RedactorFailure"
+  }
+}
+
+/**
+ * The redactor of the family failed, so the export was not written.
+ *
+ * The redactor is the second gate of the export: a gate that fails leaves the export unwritten,
+ * because an export that was not redacted may hold what the allowlist let through.
+ */
+export function redactorFailureRefusal(cause: unknown): string {
+  const message = cause instanceof Error ? cause.message : String(cause)
+  return [
+    "ERROR: the export of tracehound was not written because the redactor of the family failed.",
+    `Cause: ${message}`,
+    "No export was written, no archive file was changed, and no network call was made.",
+    "To get an export that is redacted:",
+    "  1. Give the rule file of the family read permission.",
+    "  2. Or run the export again:  tracehound export-diagnostics --anonymized --json",
+  ].join("\n")
+}
+
 /** The IDE the flag names is not one of the IDEs the skills go into. */
 export function unknownIdeRefusal(value: string): string {
   return [

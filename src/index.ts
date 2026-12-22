@@ -24,6 +24,7 @@ export {
   anonymizedExport,
   buildExport,
   hashId,
+  RedactorFailure,
   type DiagnosticsExport,
   type IdMetrics,
   type ProgramMetrics,

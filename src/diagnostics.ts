@@ -13,6 +13,9 @@
 import { createHash } from "node:crypto"
 import { redactObject } from "@cmoniq/cmoniq-redactor"
 import type { ArchiveLine } from "./archives.js"
+import { RedactorFailure } from "./refusals.js"
+
+export { RedactorFailure }
 
 /**
  * The keys of the fields the export reads.
@@ -380,7 +383,11 @@ export function buildExport(lines: readonly ArchiveLine[], limit: number): Diagn
 
 /** Passes a built diagnostics export through the family redactor. */
 export function redactExport(report: DiagnosticsExport): DiagnosticsExport {
-  return redactObject(report) as DiagnosticsExport
+  try {
+    return redactObject(report) as DiagnosticsExport
+  } catch (cause) {
+    throw new RedactorFailure(cause)
+  }
 }
 
 /** The allowlist-only export, scrubbed by the family redactor. */

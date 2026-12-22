@@ -12,10 +12,12 @@ import { xdgStateHome } from "@cmoniq/cmoniq-config"
 import { createLogger, type Logger } from "@cmoniq/cmoniq-logging"
 import { parseCommandLine, type TracehoundOptions } from "./options.js"
 import type { LinesResult, QueryResult } from "./queries.js"
+import { RedactorFailure } from "./diagnostics.js"
 import {
   badSinceRefusal,
   missingAnonymizedRefusal,
   missingDirRefusal,
+  redactorFailureRefusal,
   unreadableDirRefusal,
   unknownIdeRefusal,
 } from "./refusals.js"
@@ -33,7 +35,7 @@ import {
 } from "./skills.js"
 import { AGENTIC_IDES } from "@cmoniq/cmoniq-ide-adapter"
 import { composeSiblingLanes, type LaneResult } from "./siblings.js"
-import { executeStreamingQuery } from "./stream-queries.js"
+import { executeStreamingQuery, type StreamQueryOutcome } from "./stream-queries.js"
 import { parseSince } from "./time-window.js"
 import { commandUsage, rootUsage } from "./usage.js"
 
@@ -200,14 +202,26 @@ export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = p
   })
 
   const scan = logger.outcomeLine("archive", ["dir", "files", "lines"])
-  const outcome = executeStreamingQuery({
-    command: parsed.command,
-    root,
-    id: parsed.id,
-    since,
-    program: options.program ?? null,
-    limit: options.limit,
-  })
+  let outcome: StreamQueryOutcome
+  try {
+    outcome = executeStreamingQuery({
+      command: parsed.command,
+      root,
+      id: parsed.id,
+      since,
+      program: options.program ?? null,
+      limit: options.limit,
+    })
+  } catch (cause) {
+    // The redactor is the second gate of the export: a gate that fails leaves no export behind,
+    // so the command reports the failure instead of crashing with a stack trace.
+    if (cause instanceof RedactorFailure) {
+      scan.set({ dir: root })
+      scan.end("refused")
+      return fail(logger, redactorFailureRefusal(cause))
+    }
+    throw cause
+  }
   scan.set({ dir: root, files: outcome.files, lines: outcome.lines })
   scan.end("scanned")
 

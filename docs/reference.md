@@ -92,7 +92,9 @@ Output is constructed strictly from an allowlist and never reads source code, pr
 
 - **Allowlisted telemetry keys:** `tokens_in`, `tokens_out`, `bytes_in`, `bytes_out`, `cache_read_tokens`, `cache_write_tokens`, `cuts`, `cuts_deferred`, `duration_ms`.
 - **Identifiers:** Session and trace IDs are replaced with unsalted SHA-256 hex digests; build identities are excluded.
+- **Window:** `--since` keeps only the lines whose epoch moment is the moment of the window or later.
 - **Second gate:** The complete payload passes through `@cmoniq/cmoniq-redactor` before being written to `stdout`. Zero network calls are ever made.
+- **Failure of the second gate:** When `@cmoniq/cmoniq-redactor` does not complete successfully, no export is written, the failure is reported on `stderr`, and the command exits with a nonzero exit code.
 
 ---
 
