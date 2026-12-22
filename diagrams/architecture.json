@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "archetype": "flow",
+  "theme": "ligne-claire",
+  "title": "tracehound Read-Only Trace Pipeline",
+  "subtitle": "Unified archive inspection, sibling lanes, and allowlist-only zero-PII export",
+  "ariaLabel": "cmon-logging Archives and Optional Sibling Lanes -> tracehound Read-Only Inspector -> Session Timeline and Zero-PII Diagnostics",
+  "inLabel": "READ",
+  "outLabel": "OUTPUT",
+  "inputs": [
+    {
+      "badge": "ARCHIVES",
+      "title": "cmon-logging",
+      "lines": [".log text & .jsonl", "skips *_csummary.log"],
+      "accent": "cobalt"
+    },
+    {
+      "badge": "OPTIONAL",
+      "title": "Sibling Lanes",
+      "lines": ["--siblings (5s cap)", "read-only CLI JSON"],
+      "accent": "violet"
+    }
+  ],
+  "stages": [
+    {
+      "title": "tracehound",
+      "subtitle": "Strictly read-only inspector",
+      "accent": "teal",
+      "iconTool": "tracehound",
+      "items": [
+        {
+          "text": "1. Parse & order runs by epoch + build_id",
+          "accent": "cobalt"
+        },
+        {
+          "text": "2. Correlate session, trace, and WARN/ERROR",
+          "accent": "amber"
+        },
+        {
+          "text": "3. Allowlist counts + SHA-256 + redactor gate",
+          "accent": "emerald"
+        }
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "badge": "TIMELINE",
+      "title": "Session & Runs",
+      "lines": ["runs · session · trace", "problems · summary"],
+      "accent": "emerald"
+    },
+    {
+      "badge": "ZERO-PII",
+      "title": "Diagnostics",
+      "lines": ["export-diagnostics", "--anonymized (offline)"],
+      "accent": "ocean"
+    }
+  ],
+  "footer": {
+    "label": "Never Mutates",
+    "detail": "Zero writes to archives or sibling stores · zero network calls",
+    "accent": "amber"
+  }
+}

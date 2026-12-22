@@ -39,6 +39,11 @@
 - **Surface** — `tracehound runs` · `tracehound session <id>` · `tracehound trace <id>` · `tracehound problems` · `tracehound summary` · `tracehound export-diagnostics --anonymized` · `tracehound install-skill` / `check-skill` / `remove-skill` · `tracehound uninstall` → [Interface Surface](#interface-surface)
 <!-- /generated -->
 
+<!-- diagram-spec: ./assets/architecture.json -->
+<p align="center">
+  <img src="./assets/architecture.svg" alt="cmon-logging Archives and Optional Sibling Lanes -> tracehound Read-Only Inspector -> Session Timeline and Zero-PII Diagnostics" width="840" />
+</p>
+
 ```text
 WITHOUT tracehound — grepping mixed .log and .jsonl files by hand across tools:
   grep -rn ses_abc ~/.local/state/cmon-logging -> mixed timestamp formats, summary duplicates, no sibling state

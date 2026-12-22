@@ -8,6 +8,7 @@ Read-only agent-first CLI and TypeScript library for inspecting `cmon-logging` a
 - [README](README.md): Overview, capabilities at a glance, quick start, and Cmoniq companions.
 - [Quickstart](docs/quickstart.md): 5-minute install, copy-paste agent setup prompt, core queries, sibling lanes, anonymized export, and IDE skill installation.
 - [Technical Reference](docs/reference.md): Complete CLI commands and flags, exit codes, JSON output schemas, sibling-lane protocol, allowlist-only export schema, and TypeScript exports.
+- [Architecture diagram spec](assets/architecture.json): Machine-readable read-only trace pipeline (`cmon-logging` archives, optional sibling lanes, timeline views, zero-PII diagnostics).
 
 ## Agent Skills
 - [install-tracehound](skills/install-tracehound/SKILL.md): Self-contained bootstrap procedure for install, `init`, `doctor`, `update`, and `uninstall`.
