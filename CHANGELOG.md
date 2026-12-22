@@ -2,6 +2,22 @@
 
 All notable changes to `@cmoniq/cmoniq-tracehound` are documented in this file.
 
+## 0.3.1 - 2026-12-22
+
+### changed
+
+- update rizzdeck and compiled skills for --since, no-network, and redactor refusal (SRQ-TRH-005, SRQ-TRH-006)
+- ship verbatim FSL-1.1-ALv2 LICENSE and widen @cmoniq/cmoniq-ide-adapter to ^0.5.0 (SRQ-HRN-116)
+
+### fixed
+
+- handle redactor failure explicitly and prove offline export-diagnostics contract (SRQ-TRH-005)
+- support --version and -V in the tracehound CLI (SRQ-HRN-093)
+
+### Documentation
+
+- document --since window and redactor failure handling in reference.md (SRQ-TRH-005)
+
 ## 0.3.0 - 2026-12-22
 
 ### Added
