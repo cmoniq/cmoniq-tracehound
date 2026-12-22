@@ -53,8 +53,9 @@ test("the deck of tracehound holds together", () => {
   const deck = loadRizzdeck(DECK_FOLDER)
   validateRizzdeck(deck)
   assert.equal(deck.tool, "tracehound")
-  assert.equal(deck.skills.length, 1)
+  assert.equal(deck.skills.length, 2)
   assert.equal(deck.skills[0]?.id, "use-tracehound")
+  assert.equal(deck.skills[1]?.id, "install-tracehound")
 })
 
 test("the deck of tracehound names the rizzplay forms, the priority and the triggers", () => {
@@ -72,11 +73,11 @@ test("the compiled skill of the tool is the file the deck compiles", () => {
   const deck = loadRizzdeck(DECK_FOLDER)
   const context = resolveRizzdeckContext(deck, { configFiles: [], tools: {} })
   const compiled = compileStandaloneSkills(deck, context)
-  assert.equal(compiled.length, 1)
-  const skill = compiled[0]
-  assert.ok(skill)
-  const onDisk = readFileSync(join(SKILLS_FOLDER, skill.path), "utf8")
-  assert.equal(onDisk, skill.content)
+  assert.equal(compiled.length, 2)
+  for (const skill of compiled) {
+    const onDisk = readFileSync(join(SKILLS_FOLDER, skill.path), "utf8")
+    assert.equal(onDisk, skill.content)
+  }
 })
 
 test("the compiled rizzplay of the tool is the rizzplay the deck compiles", () => {
@@ -138,7 +139,7 @@ test("tracehound installs, checks and removes the skill through the rizzler", ()
     assert.equal(existsSync(skillFile), false)
 
     const installed = installTracehoundSkills({ ide: "opencode", env })
-    assert.equal(installed.written.length, 1)
+    assert.equal(installed.written.length, 2)
     assert.equal(installed.unchanged.length, 0)
     assert.equal(existsSync(skillFile), true)
 
@@ -150,15 +151,15 @@ test("tracehound installs, checks and removes the skill through the rizzler", ()
 
     const again = installTracehoundSkills({ ide: "opencode", env })
     assert.equal(again.written.length, 0)
-    assert.equal(again.unchanged.length, 1)
+    assert.equal(again.unchanged.length, 2)
 
     const removed = removeTracehoundSkills({ ide: "opencode", env })
-    assert.equal(removed.removed.length, 1)
+    assert.equal(removed.removed.length, 2)
     assert.equal(existsSync(skillFile), false)
 
     const after = checkTracehoundSkills({ ide: "opencode", env })
     assert.equal(after.upToDate, false)
-    assert.equal(after.missing.length, 1)
+    assert.equal(after.missing.length, 2)
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
@@ -174,7 +175,7 @@ test("tracehound writes its skill into the skill area of Codex", () => {
     assert.equal(existsSync(skillFile), false)
 
     const installed = installTracehoundSkills({ ide: "codex", env })
-    assert.equal(installed.written.length, 1)
+    assert.equal(installed.written.length, 2)
     assert.equal(existsSync(skillFile), true)
 
     const checked = checkTracehoundSkills({ ide: "codex", env })
@@ -182,7 +183,7 @@ test("tracehound writes its skill into the skill area of Codex", () => {
 
     const again = installTracehoundSkills({ ide: "codex", env })
     assert.equal(again.written.length, 0)
-    assert.equal(again.unchanged.length, 1)
+    assert.equal(again.unchanged.length, 2)
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
@@ -206,7 +207,7 @@ test("a dry run of the installation writes nothing", () => {
     const env: NodeJS.ProcessEnv = { HOME: home, XDG_CONFIG_HOME: join(home, ".config") }
     const skillFile = join(home, ".config", "opencode", "skills", "use-tracehound", "SKILL.md")
     const report = installTracehoundSkills({ ide: "opencode", env, dryRun: true })
-    assert.equal(report.written.length, 1)
+    assert.equal(report.written.length, 2)
     assert.equal(existsSync(skillFile), false)
   } finally {
     rmSync(home, { recursive: true, force: true })

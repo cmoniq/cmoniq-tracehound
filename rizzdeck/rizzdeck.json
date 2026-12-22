@@ -100,6 +100,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "install-tracehound",
+      "license": "Apache-2.0",
+      "title": "Install tracehound",
+      "description": {
+        "base": "Install, initialize, verify, update, or uninstall @cmoniq/cmoniq-tracehound on a developer machine using non-interactive CLI commands with --json output."
+      },
+      "rizzplay": {
+        "always": false,
+        "priority": "normal",
+        "triggers": [
+          {
+            "promptMatches": "(install|setup|bootstrap|uninstall|upgrade).*\\btracehound\\b|\\btracehound\\b.*(install|init|uninstall|doctor)"
+          }
+        ],
+        "forms": {
+          "brief": "Install and verify @cmoniq/cmoniq-tracehound with --json lifecycle commands: check Node >= 22, preview init, run tracehound init --yes --json, verify with tracehound doctor --json, update via tracehound update --json, and remove cleanly with tracehound uninstall [--purge] --json.",
+          "nudge": "Use tracehound init --yes --json, doctor --json, update --json, and uninstall [--purge] --json."
+        }
+      },
+      "sections": [
+        {
+          "id": "bootstrap",
+          "slices": [
+            {
+              "file": "slices/install.md"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

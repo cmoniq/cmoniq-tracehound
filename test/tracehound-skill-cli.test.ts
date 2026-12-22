@@ -76,7 +76,7 @@ describe("the command line of the skill of tracehound", () => {
     assert.equal(result.code, 0, result.stderr)
     const report = JSON.parse(result.stdout) as { upToDate: boolean; skills: string[] }
     assert.equal(report.upToDate, true)
-    assert.deepEqual(report.skills, ["use-tracehound"])
+    assert.deepEqual(report.skills, ["use-tracehound", "install-tracehound"])
   })
 
   it("refuses an IDE that is not one of the IDEs of the tool", () => {

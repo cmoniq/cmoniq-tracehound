@@ -9,7 +9,8 @@ Read-only agent-first CLI and TypeScript library for inspecting `cmon-logging` a
 - [Quickstart](docs/quickstart.md): 5-minute install, copy-paste agent setup prompt, core queries, sibling lanes, anonymized export, and IDE skill installation.
 - [Technical Reference](docs/reference.md): Complete CLI commands and flags, exit codes, JSON output schemas, sibling-lane protocol, allowlist-only export schema, and TypeScript exports.
 
-## Agent Skill
+## Agent Skills
+- [install-tracehound](skills/install-tracehound/SKILL.md): Self-contained bootstrap procedure for install, `init`, `doctor`, `update`, and `uninstall`.
 - [use-tracehound](skills/use-tracehound/SKILL.md): Compiled agent skill instructing coding agents to query archives with `tracehound` instead of grepping raw log files.
 
 ## Core Commands
