@@ -10,7 +10,7 @@
 <p align="center"><strong>Follow every agent run, session, warning, and sibling-tool timeline from one read-only CLI — and export zero-PII diagnostics without ever mutating a log or store.</strong></p>
 
 <p align="center">
-  <img src="./assets/badges.svg" alt="FSL-1.1-ALv2 · Node.js >= 22 · Read-Only CLI · Zero-PII Export" width="608" />
+  <img src="./assets/badges.svg" alt="Apache-2.0 · Node.js >= 22 · Read-Only CLI · Zero-PII Export" width="592" />
 </p>
 
 <p align="center">
@@ -142,7 +142,7 @@ tracehound install-skill                           # 4. Install the use-tracehou
 ## License
 
 > [!NOTE]
-> Licensed under **Functional Source License 1.1 (`FSL-1.1-ALv2`)** — 100% readable source running locally on your machine, free for personal and internal work use, converting automatically to Apache-2.0 two years after each release.
+> Licensed under **Apache License 2.0 (`Apache-2.0`)** — free, local, open source software running on your machine.
 
 ---
 

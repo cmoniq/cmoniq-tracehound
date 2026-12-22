@@ -1,7 +1,7 @@
 ---
 name: "use-tracehound"
 description: "Use the tracehound CLI to read the cmon-logging archives of a machine - the runs, the lines of a session, the lines of a trace, the problems, the summary, the lanes of the sibling tools and the anonymized export - instead of grepping the log files by hand."
-license: "FSL-1.1-ALv2"
+license: "Apache-2.0"
 ---
 
 # Using `tracehound`

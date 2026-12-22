@@ -3,14 +3,14 @@
   "tool": "tracehound",
   "version": "0.1.0",
   "sourceRizzdeck": "rizzdeck/rizzdeck.json",
-  "inputHash": "58da2d290738580136fd85cd212387fff1ed73dd48e4db79644f8f5a1aa85d35",
+  "inputHash": "5b6089242cda1af3082dd08409ebc9a140aca8c20178511351ffa0fec6a5f5fb",
   "readOnly": true,
   "skills": [
     {
       "id": "use-tracehound",
       "title": "Using `tracehound`",
       "description": "Use the tracehound CLI to read the cmon-logging archives of a machine - the runs, the lines of a session, the lines of a trace, the problems, the summary, the lanes of the sibling tools and the anonymized export - instead of grepping the log files by hand.",
-      "license": "FSL-1.1-ALv2",
+      "license": "Apache-2.0",
       "always": false,
       "priority": "normal",
       "triggers": [
