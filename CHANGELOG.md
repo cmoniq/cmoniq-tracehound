@@ -2,6 +2,13 @@
 
 All notable changes to `@cmoniq/cmoniq-tracehound` are documented in this file.
 
+## 0.2.1 - 2026-12-22
+
+### Fixed
+
+- Pre-filter archive files by program and modification time and stream query reads with bounded memory.
+- Stage TypeScript build output and swap compiled files into `dist/` atomically during rebuilds so concurrent readers never observe missing modules.
+
 ## 0.2.0 - 2026-12-21
 
 ### Added
