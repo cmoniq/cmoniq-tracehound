@@ -10,7 +10,7 @@
 <p align="center"><strong>Follow every agent run, session, warning, and sibling-tool timeline from one read-only CLI — and export zero-PII diagnostics without ever mutating a log or store.</strong></p>
 
 <p align="center">
-  <img src="./assets/badges.svg" alt="FSL-1.1-ALv2 · Node.js >= 20 · Read-Only CLI · Zero-PII Export" width="608" />
+  <img src="./assets/badges.svg" alt="FSL-1.1-ALv2 · Node.js >= 22 · Read-Only CLI · Zero-PII Export" width="608" />
 </p>
 
 <p align="center">
@@ -105,7 +105,7 @@ rizzstructions init --yes
 
 ## Get Started
 
-Requires **Node.js >= 20**. Runs 100% locally against your existing `cmon-logging` archives (`$CMON_LOG_DIR`, `$XDG_STATE_HOME/cmon-logging`, or `~/.local/state/cmon-logging`).
+Requires **Node.js >= 22**. Runs 100% locally against your existing `cmon-logging` archives (`$CMON_LOG_DIR`, `$XDG_STATE_HOME/cmon-logging`, or `~/.local/state/cmon-logging`).
 
 ```bash
 npm install -g @cmoniq/cmoniq-tracehound           # 1. Install the read-only CLI

@@ -27,7 +27,7 @@ When a coding-agent run warns or fails, grepping mixed `.log` and `.jsonl` files
 
 ## 5-Minute Install
 
-Requires **Node.js >= 20**.
+Requires **Node.js >= 22**.
 
 ```bash
 # 1. Install the CLI globally
