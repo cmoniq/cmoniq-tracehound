@@ -27,6 +27,8 @@ import {
   renderSkillCheck,
   renderSkillInstall,
   renderSkillRemove,
+  renderUninstall,
+  uninstallTracehound,
   type SkillCommandInput,
 } from "./skills.js"
 import { AGENTIC_IDES } from "@cmoniq/cmoniq-ide-adapter"
@@ -91,7 +93,7 @@ function attachLanes(result: QueryResult, lanes: readonly LaneResult[] | undefin
  * by the rizzler: the command line names the IDE and reads the report of the rizzler.
  */
 function runSkillCommand(
-  command: "install-skill" | "check-skill" | "remove-skill",
+  command: "install-skill" | "check-skill" | "remove-skill" | "uninstall",
   options: TracehoundOptions,
   env: NodeJS.ProcessEnv,
   logger: Logger,
@@ -108,7 +110,7 @@ function runSkillCommand(
   }
 
   logger.info("the command line of tracehound was called.", {
-    event: "tracehound.skills.started",
+    event: command === "uninstall" ? "tracehound.uninstall.started" : "tracehound.skills.started",
     command,
     ide: ide ?? "",
   })
@@ -127,6 +129,12 @@ function runSkillCommand(
       else logger.error(renderSkillCheck(report), { event: "tracehound.skills.outdated" })
       logger.close(report.upToDate ? 0 : EXIT_FAILED)
       return report.upToDate ? 0 : EXIT_FAILED
+    }
+    if (command === "uninstall") {
+      const report = uninstallTracehound(input)
+      logger.cprint("INFO", options.json ? JSON.stringify(report, null, 2) : renderUninstall(report))
+      logger.close(0)
+      return 0
     }
     const report = removeTracehoundSkills(input)
     logger.cprint("INFO", options.json ? JSON.stringify(report, null, 2) : renderSkillRemove(report))
@@ -159,7 +167,12 @@ export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = p
 
   const options = parsed.options
   // The commands that work on the skill read no archive: they write into the skill folders.
-  if (parsed.command === "install-skill" || parsed.command === "check-skill" || parsed.command === "remove-skill") {
+  if (
+    parsed.command === "install-skill" ||
+    parsed.command === "check-skill" ||
+    parsed.command === "remove-skill" ||
+    parsed.command === "uninstall"
+  ) {
     return runSkillCommand(parsed.command, options, env, logger)
   }
   // The export exists only in its anonymized form: there is no other export to ask for.

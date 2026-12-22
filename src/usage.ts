@@ -17,6 +17,7 @@ export const COMMANDS = [
   "install-skill",
   "check-skill",
   "remove-skill",
+  "uninstall",
 ] as const
 
 /** One command of tracehound. */
@@ -57,6 +58,7 @@ export const COMMAND_FLAGS: Readonly<Record<CommandName, readonly string[]>> = {
   "install-skill": ["--ide", "--dry-run"],
   "check-skill": ["--ide"],
   "remove-skill": ["--ide", "--dry-run"],
+  uninstall: ["--ide", "--dry-run"],
 }
 
 /** Every flag of the tool, the common ones and the ones of the commands. */
@@ -81,6 +83,7 @@ export const COMMAND_HELP: Readonly<Record<CommandName, string>> = {
   "install-skill": "Install the skill of the deck of tracehound into the skill folders of the IDEs",
   "check-skill": "Check the installed skill of tracehound against the deck of the tool",
   "remove-skill": "Remove the installed skill of tracehound from the skill folders of the IDEs",
+  uninstall: "Remove the installed skill of tracehound and unregister it from the Cmoniq tools registry",
 }
 
 /** The label of a flag in the usage, the way the reader writes it. */

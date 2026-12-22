@@ -54,7 +54,7 @@ describe("the usage of the command line", () => {
     const result = run(["--help"])
     assert.equal(result.code, 0)
     assert.match(result.stdout, /Usage: tracehound <command> \[options\]/)
-    for (const command of ["runs", "session", "trace", "problems", "summary"]) {
+    for (const command of ["runs", "session", "trace", "problems", "summary", "uninstall"]) {
       assert.match(result.stdout, new RegExp(command))
     }
   })
@@ -66,7 +66,7 @@ describe("the usage of the command line", () => {
   })
 
   it("prints the usage of the command on --help and leaves with 0", () => {
-    for (const command of ["runs", "session", "trace", "problems", "summary"]) {
+    for (const command of ["runs", "session", "trace", "problems", "summary", "uninstall"]) {
       const result = run([command, "--help"])
       assert.equal(result.code, 0)
       assert.match(result.stdout, new RegExp(`Usage: tracehound ${command}`))

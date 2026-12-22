@@ -11,6 +11,7 @@
 import { existsSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { cmoniqToolsPath, removeCmoniqToolEntry } from "@cmoniq/cmoniq-config"
 import { detectInstalledIdes, skillAreaDir, type AgenticIde } from "@cmoniq/cmoniq-ide-adapter"
 import {
   checkToolSkills,
@@ -198,4 +199,57 @@ export function renderSkillRemove(report: SkillRemoveReport): string {
     `the skills of tracehound: ${report.removed.length} removed, ${report.absent.length} were not there.`,
     ...report.removed.map((path) => `  removed: ${path}`),
   ].join("\n")
+}
+
+/** What `tracehound uninstall` removed from the machine. */
+export interface TracehoundUninstallReport {
+  readonly ok: true
+  readonly tool: typeof TOOL_NAME
+  readonly skills: readonly string[]
+  readonly removed: readonly string[]
+  readonly absent: readonly string[]
+  readonly registryPath: string
+  readonly registryRemoved: boolean
+  readonly dryRun: boolean
+}
+
+/**
+ * Remove tracehound's installed skills and unregister `tools.tracehound` from `cmoniq-tools.json`.
+ *
+ * Every other tool in the registry, every developer-authored skill, and all `cmon-logging`
+ * archives stay untouched.
+ */
+export function uninstallTracehound(input: SkillCommandInput = {}): TracehoundUninstallReport {
+  const env = input.env ?? process.env
+  const dryRun = input.dryRun === true
+  const registryPath = cmoniqToolsPath(env)
+  const skillReport = removeTracehoundSkills(input)
+  const registryRemoved = dryRun ? false : removeCmoniqToolEntry(registryPath, TOOL_NAME)
+  return {
+    ok: true,
+    tool: TOOL_NAME,
+    skills: skillReport.skills,
+    removed: skillReport.removed,
+    absent: skillReport.absent,
+    registryPath,
+    registryRemoved,
+    dryRun,
+  }
+}
+
+/** Render a human-readable summary of `tracehound uninstall`. */
+export function renderUninstall(report: TracehoundUninstallReport): string {
+  const lines = [
+    report.dryRun
+      ? `dry run: tracehound would remove ${report.removed.length} skill file(s) (${report.absent.length} not present).`
+      : `tracehound was uninstalled from the machine: ${report.removed.length} skill file(s) removed, ${report.absent.length} were not there.`,
+    ...report.removed.map((path) => `  ${report.dryRun ? "would remove" : "removed"}: ${path}`),
+    report.dryRun
+      ? `  registry: dry run left ${report.registryPath} unchanged`
+      : report.registryRemoved
+        ? `  registry: removed tracehound from ${report.registryPath}`
+        : `  registry: tracehound was not registered in ${report.registryPath}`,
+    '  archives: cmon-logging archives stay untouched; run "npm uninstall -g @cmoniq/cmoniq-tracehound" to remove the CLI itself',
+  ]
+  return lines.join("\n")
 }

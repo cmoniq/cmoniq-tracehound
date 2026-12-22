@@ -30,7 +30,7 @@
 - **Why** — Unified text and JSONL inspection · Strictly read-only with build provenance · Optional read-only sibling lanes · Allowlist-only zero-PII diagnostics → [more](#why-tracehound)
 - **Better with** — <img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" /> rattorney · <img src="./assets/companions/squirrelevant.svg" alt="" width="20" height="20" align="absmiddle" /> squirrelevant · <img src="./assets/companions/rizzstructions.svg" alt="" width="20" height="20" align="absmiddle" /> rizzstructions → [gains](#better-with-cmoniq)
 - **Start** — `npm install -g @cmoniq/cmoniq-tracehound` then `tracehound summary --json` → [Get Started](#get-started)
-- **Surface** — `tracehound runs` · `tracehound session <id>` · `tracehound trace <id>` · `tracehound problems` · `tracehound summary` · `tracehound export-diagnostics --anonymized` · `tracehound install-skill` / `check-skill` / `remove-skill` → [Interface Surface](#interface-surface)
+- **Surface** — `tracehound runs` · `tracehound session <id>` · `tracehound trace <id>` · `tracehound problems` · `tracehound summary` · `tracehound export-diagnostics --anonymized` · `tracehound install-skill` / `check-skill` / `remove-skill` · `tracehound uninstall` → [Interface Surface](#interface-surface)
 <!-- /generated -->
 
 ```text
@@ -128,6 +128,7 @@ tracehound install-skill                           # 4. Install the use-tracehou
 | `tracehound summary` | Aggregate runs, lines, levels, errors, warnings, and time bounds per program |
 | `tracehound export-diagnostics --anonymized` | Emit allowlist-only anonymized metrics JSON to stdout (no network calls) |
 | `tracehound install-skill` / `check-skill` / `remove-skill` | Install, verify, or remove the compiled `use-tracehound` IDE skill |
+| `tracehound uninstall` | Remove installed `use-tracehound` IDE skills and unregister `tracehound` from `cmoniq-tools.json` |
 
 <!-- generated: public-kit.readme-footer -->
 ## Documentation

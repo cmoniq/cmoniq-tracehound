@@ -54,9 +54,12 @@ export {
   renderSkillCheck,
   renderSkillInstall,
   renderSkillRemove,
+  renderUninstall,
   skillTargets,
   tracehoundDeck,
+  uninstallTracehound,
   type SkillCommandInput,
+  type TracehoundUninstallReport,
 } from "./skills.js"
 export {
   attorneySessionId,

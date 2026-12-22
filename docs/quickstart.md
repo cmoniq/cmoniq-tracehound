@@ -97,14 +97,14 @@ tracehound summary --dir /path/to/cmon-logging --json
 ## Clean Uninstall
 
 ```bash
-# 1. Remove the installed IDE skill
-tracehound remove-skill
+# 1. Remove installed IDE skills and unregister tracehound from cmoniq-tools.json
+tracehound uninstall
 
 # 2. Uninstall the global CLI package
 npm uninstall -g @cmoniq/cmoniq-tracehound
 ```
 
-Your existing `cmon-logging` archives stay untouched on disk.
+Your existing `cmon-logging` archives stay untouched on disk. Pass `tracehound uninstall --dry-run` to preview what would be removed without changing any files.
 
 <!-- generated: public-kit.docs-footer -->
 ---

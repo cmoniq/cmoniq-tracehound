@@ -9,6 +9,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { after, describe, it } from "node:test"
+import { cmoniqToolsPath, readCmoniqToolsRegistry, upsertCmoniqToolEntry } from "@cmoniq/cmoniq-config"
 import { isolatedIdeEnv, skillAreaDir } from "@cmoniq/cmoniq-ide-adapter"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -98,5 +99,41 @@ describe("the command line of the skill of tracehound", () => {
     run(["install-skill", "--ide", "opencode"])
     run(["remove-skill", "--ide", "opencode"])
     assert.equal(existsSync(other), true)
+  })
+
+  it("uninstalls skills and removes only the tracehound registry entry while respecting --dry-run", () => {
+    const registryPath = cmoniqToolsPath(ideEnv)
+    upsertCmoniqToolEntry(registryPath, "other-tool", { package: "@cmoniq/cmoniq-other", enabled: true })
+
+    const installed = run(["install-skill", "--ide", "opencode"])
+    assert.equal(installed.code, 0, installed.stderr)
+    assert.equal(existsSync(skillFile), true)
+    assert.ok(readCmoniqToolsRegistry(registryPath).tools["tracehound"])
+
+    const dry = run(["uninstall", "--ide", "opencode", "--dry-run", "--json"])
+    assert.equal(dry.code, 0, dry.stderr)
+    const dryReport = JSON.parse(dry.stdout) as { ok: boolean; dryRun: boolean; registryRemoved: boolean; removed: string[] }
+    assert.equal(dryReport.ok, true)
+    assert.equal(dryReport.dryRun, true)
+    assert.equal(dryReport.registryRemoved, false)
+    assert.ok(dryReport.removed.includes(skillFile))
+    assert.equal(existsSync(skillFile), true)
+    assert.ok(readCmoniqToolsRegistry(registryPath).tools["tracehound"])
+
+    const removed = run(["uninstall", "--ide", "opencode", "--json"])
+    assert.equal(removed.code, 0, removed.stderr)
+    const report = JSON.parse(removed.stdout) as { ok: boolean; dryRun: boolean; registryRemoved: boolean; removed: string[] }
+    assert.equal(report.ok, true)
+    assert.equal(report.dryRun, false)
+    assert.equal(report.registryRemoved, true)
+    assert.ok(report.removed.includes(skillFile))
+    assert.equal(existsSync(skillFile), false)
+    const afterRegistry = readCmoniqToolsRegistry(registryPath)
+    assert.equal(afterRegistry.tools["tracehound"], undefined)
+    assert.deepEqual(afterRegistry.tools["other-tool"], { package: "@cmoniq/cmoniq-other", enabled: true })
+
+    const badFlag = run(["uninstall", "--dir", "/tmp/archives"])
+    assert.equal(badFlag.code, 2)
+    assert.match(badFlag.stderr, /REFUSED/)
   })
 })

@@ -33,6 +33,7 @@ tracehound <command> [options]
 | `install-skill` | — | `--ide <ide>`, `--dry-run` | Install compiled `skills/use-tracehound/SKILL.md` into IDE skill folders |
 | `check-skill` | — | `--ide <ide>` | Verify installed `use-tracehound` skills match the compiled deck (exits `1` on drift) |
 | `remove-skill` | — | `--ide <ide>`, `--dry-run` | Remove recorded `use-tracehound` skill files from IDE skill folders |
+| `uninstall` | — | `--ide <ide>`, `--dry-run` | Remove installed `use-tracehound` skill files and unregister `tools.tracehound` from `cmoniq-tools.json` |
 
 ### Options
 
@@ -46,8 +47,8 @@ Every command accepts `--json` and `-h` / `--help`. Unknown commands or flags be
 | `--limit <n>` | Archive commands | Positive integer | `50` |
 | `--siblings` | `session`, `trace` | Boolean | Off; queries installed candidate tools read-only |
 | `--anonymized` | `export-diagnostics` | Boolean (required) | Refused with exit `2` if omitted |
-| `--ide <ide>` | Skill commands | `opencode`, `claude-code`, `antigravity`, `codex` | All detected IDEs on the machine |
-| `--dry-run` | `install-skill`, `remove-skill` | Boolean | Preview without writing or deleting files |
+| `--ide <ide>` | Skill commands, `uninstall` | `opencode`, `claude-code`, `antigravity`, `codex` | All detected IDEs on the machine |
+| `--dry-run` | `install-skill`, `remove-skill`, `uninstall` | Boolean | Preview without writing or deleting files |
 | `--json` | All commands | Boolean | Machine-readable JSON on `stdout` |
 | `-h`, `--help` | Root and all commands | Boolean | Print usage for that command level and exit `0` |
 
@@ -109,7 +110,7 @@ Importing `@cmoniq/cmoniq-tracehound` exposes the same read-only domain layer ba
 - **Queries:** `runsResult`, `sessionResult`, `traceResult`, `problemsResult`, `summaryResult`, `filteredLines`
 - **Sibling lanes:** `composeSiblingLanes`, `SIBLING_LANES`, `attorneySessionId`, `readInstalledTools`
 - **Diagnostics export:** `buildExport`, `anonymizedExport`, `hashId`
-- **CLI & skills:** `runCli`, `parseCommandLine`, `installTracehoundSkills`, `checkTracehoundSkills`, `removeTracehoundSkills`
+- **CLI & skills:** `runCli`, `parseCommandLine`, `installTracehoundSkills`, `checkTracehoundSkills`, `removeTracehoundSkills`, `uninstallTracehound`
 
 <!-- generated: public-kit.docs-footer -->
 ---
