@@ -47,8 +47,14 @@ function run(command, args, cwd, what) {
 
 const WORKSPACES = workspacesRoot(ROOT)
 if (WORKSPACES === undefined) {
-  console.error(`ERROR: ${ROOT} is not a workspace of an npm workspaces root.`)
-  console.error("  Run: npm install in the root of the repository")
+  const missing = PACKAGES.filter(
+    (name) => !existsSync(join(ROOT, "node_modules", ...name.split("/"), "dist", "src", "index.js")),
+  )
+  if (missing.length === 0) process.exit(0)
+  console.error(
+    `ERROR: ${ROOT} is not a workspace of an npm workspaces root, and required packages are missing: ${missing.join(", ")}.`,
+  )
+  console.error("  Run: npm install in the package directory (standalone) or in the root of the repository (monorepo)")
   process.exit(1)
 }
 
