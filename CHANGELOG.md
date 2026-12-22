@@ -2,6 +2,16 @@
 
 All notable changes to `@cmoniq/cmoniq-tracehound` are documented in this file.
 
+## 0.3.0 - 2026-12-22
+
+### Added
+
+- Add `tracehound uninstall` (`[--ide <ide>] [--dry-run] [--json]`) to remove installed `use-tracehound` IDE skill files and unregister `tools.tracehound` from `cmoniq-tools.json`.
+
+### Documentation
+
+- Document `tracehound uninstall` in `README.md`, `docs/quickstart.md`, `docs/reference.md`, and `llms.txt`.
+
 ## 0.2.1 - 2026-12-22
 
 ### Fixed
