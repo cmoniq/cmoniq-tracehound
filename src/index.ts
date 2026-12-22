@@ -48,6 +48,19 @@ export {
 } from "./queries.js"
 export { renderJson, renderText } from "./report.js"
 export {
+  doctorTracehound,
+  initTracehound,
+  renderDoctor,
+  renderInit,
+  renderUpdate,
+  updateTracehound,
+  type TracehoundDoctorCheck,
+  type TracehoundDoctorReport,
+  type TracehoundInitInput,
+  type TracehoundInitReport,
+  type TracehoundUpdateReport,
+} from "./lifecycle.js"
+export {
   checkTracehoundSkills,
   deckFolder,
   installTracehoundSkills,

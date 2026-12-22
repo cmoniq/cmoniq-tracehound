@@ -34,6 +34,10 @@ export interface TracehoundOptions {
   readonly anonymized: boolean
   /** The IDE the skill is written into; without one every IDE of the machine. */
   readonly ide?: string
+  /** Apply changes during `init`. */
+  readonly yes: boolean
+  /** Purge tool-owned configuration during `uninstall`. */
+  readonly purge: boolean
   /** Nothing is written; the report still says what would happen. */
   readonly dryRun: boolean
 }
@@ -66,7 +70,7 @@ function valueAfter(words: readonly string[], index: number): string | undefined
 }
 
 /** The flags that take no value. */
-const BOOLEAN_FLAGS = ["--json", "--siblings", "--anonymized", "--dry-run", "--help"] as const
+const BOOLEAN_FLAGS = ["--json", "--siblings", "--anonymized", "--yes", "--purge", "--dry-run", "--help"] as const
 
 /** Reads the command line of tracehound. */
 export function parseCommandLine(argv: readonly string[]): ParsedCommandLine {
@@ -90,6 +94,8 @@ export function parseCommandLine(argv: readonly string[]): ParsedCommandLine {
   let siblings = false
   let anonymized = false
   let ide: string | undefined
+  let yes = false
+  let purge = false
   let dryRun = false
   const ids: string[] = []
 
@@ -121,6 +127,8 @@ export function parseCommandLine(argv: readonly string[]): ParsedCommandLine {
       if (flag === "--json") json = true
       else if (flag === "--siblings") siblings = true
       else if (flag === "--anonymized") anonymized = true
+      else if (flag === "--yes") yes = true
+      else if (flag === "--purge") purge = true
       else if (flag === "--dry-run") dryRun = true
       continue
     }
@@ -155,6 +163,8 @@ export function parseCommandLine(argv: readonly string[]): ParsedCommandLine {
     json,
     siblings,
     anonymized,
+    yes,
+    purge,
     dryRun,
   }
 

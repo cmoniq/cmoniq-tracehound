@@ -30,19 +30,17 @@ When a coding-agent run warns or fails, grepping mixed `.log` and `.jsonl` files
 Requires **Node.js >= 22**.
 
 ```bash
-# 1. Install the CLI globally
+# 1. Install globally and initialize skills + tools registry entry
 npm install -g @cmoniq/cmoniq-tracehound
+tracehound init --yes
 
-# 2. Inspect archive totals on this machine
+# 2. Verify archive readability, registry entry, and installed skills
+tracehound doctor --json
+
+# 3. Inspect archive totals and recent problems on this machine
 tracehound summary --json
-
-# 3. Review recent runs and problems
 tracehound runs --since 24h --limit 20 --json
 tracehound problems --since 24h --json
-
-# 4. (Optional) Install the compiled use-tracehound skill for detected IDEs
-tracehound install-skill
-tracehound check-skill
 ```
 
 ---
@@ -98,7 +96,7 @@ tracehound summary --dir /path/to/cmon-logging --json
 
 ```bash
 # 1. Remove installed IDE skills and unregister tracehound from cmoniq-tools.json
-tracehound uninstall
+tracehound uninstall --purge
 
 # 2. Uninstall the global CLI package
 npm uninstall -g @cmoniq/cmoniq-tracehound

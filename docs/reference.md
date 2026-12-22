@@ -30,10 +30,13 @@ tracehound <command> [options]
 | `problems` | — | archive flags | List `WARN` and `ERROR` entries ordered newest first |
 | `summary` | — | archive flags | Count runs, lines, levels, errors, warnings, and time bounds per program |
 | `export-diagnostics` | — | archive flags, `--anonymized` | Emit allowlist-only, redactor-scrubbed diagnostics JSON to `stdout` |
+| `init` | — | `--ide <ide>`, `--yes`, `--dry-run` | Register `tools.tracehound` in `cmoniq-tools.json` and install compiled IDE skills (previews without `--yes`) |
+| `update` | — | `--ide <ide>`, `--dry-run` | Refresh `tools.tracehound` registry metadata and installed IDE skills |
+| `doctor` | — | `--dir <path>`, `--ide <ide>` | Verify archive directory readability, tools-registry entry, and installed IDE skills |
 | `install-skill` | — | `--ide <ide>`, `--dry-run` | Install compiled `skills/use-tracehound/SKILL.md` into IDE skill folders |
 | `check-skill` | — | `--ide <ide>` | Verify installed `use-tracehound` skills match the compiled deck (exits `1` on drift) |
 | `remove-skill` | — | `--ide <ide>`, `--dry-run` | Remove recorded `use-tracehound` skill files from IDE skill folders |
-| `uninstall` | — | `--ide <ide>`, `--dry-run` | Remove installed `use-tracehound` skill files and unregister `tools.tracehound` from `cmoniq-tools.json` |
+| `uninstall` | — | `--ide <ide>`, `--purge`, `--dry-run` | Remove installed `use-tracehound` skill files and unregister `tools.tracehound` from `cmoniq-tools.json` |
 
 ### Options
 
@@ -47,8 +50,10 @@ Every command accepts `--json` and `-h` / `--help`. Unknown commands or flags be
 | `--limit <n>` | Archive commands | Positive integer | `50` |
 | `--siblings` | `session`, `trace` | Boolean | Off; queries installed candidate tools read-only |
 | `--anonymized` | `export-diagnostics` | Boolean (required) | Refused with exit `2` if omitted |
-| `--ide <ide>` | Skill commands, `uninstall` | `opencode`, `claude-code`, `antigravity`, `codex` | All detected IDEs on the machine |
-| `--dry-run` | `install-skill`, `remove-skill`, `uninstall` | Boolean | Preview without writing or deleting files |
+| `--ide <ide>` | Lifecycle and skill commands | `opencode`, `claude-code`, `antigravity`, `codex` | All detected IDEs on the machine |
+| `--yes` | `init` | Boolean | Apply changes instead of previewing |
+| `--purge` | `uninstall` | Boolean | Purge tool-owned configuration (shared `cmon-logging` archives stay untouched) |
+| `--dry-run` | `init`, `update`, `install-skill`, `remove-skill`, `uninstall` | Boolean | Preview without writing or deleting files |
 | `--json` | All commands | Boolean | Machine-readable JSON on `stdout` |
 | `-h`, `--help` | Root and all commands | Boolean | Print usage for that command level and exit `0` |
 

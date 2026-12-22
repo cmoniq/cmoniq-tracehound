@@ -14,6 +14,9 @@ export const COMMANDS = [
   "problems",
   "summary",
   "export-diagnostics",
+  "init",
+  "update",
+  "doctor",
   "install-skill",
   "check-skill",
   "remove-skill",
@@ -55,14 +58,26 @@ export const COMMAND_FLAGS: Readonly<Record<CommandName, readonly string[]>> = {
   problems: [],
   summary: [],
   "export-diagnostics": ["--anonymized"],
+  init: ["--ide", "--yes", "--dry-run"],
+  update: ["--ide", "--dry-run"],
+  doctor: ["--dir", "--ide"],
   "install-skill": ["--ide", "--dry-run"],
   "check-skill": ["--ide"],
   "remove-skill": ["--ide", "--dry-run"],
-  uninstall: ["--ide", "--dry-run"],
+  uninstall: ["--ide", "--purge", "--dry-run"],
 }
 
 /** Every flag of the tool, the common ones and the ones of the commands. */
-export const FLAGS = [...ARCHIVE_FLAGS, ...COMMON_FLAGS, "--siblings", "--anonymized", "--ide", "--dry-run"] as const
+export const FLAGS = [
+  ...ARCHIVE_FLAGS,
+  ...COMMON_FLAGS,
+  "--siblings",
+  "--anonymized",
+  "--ide",
+  "--yes",
+  "--purge",
+  "--dry-run",
+] as const
 
 /** The flags of one command: the common ones and the ones that belong to it. */
 export function flagsOf(command: CommandName): readonly string[] {
@@ -80,6 +95,9 @@ export const COMMAND_HELP: Readonly<Record<CommandName, string>> = {
   problems: "The WARN and ERROR lines, the newest first",
   summary: "The counts per program and level",
   "export-diagnostics": "The anonymized export of the archives: the counts, the timings and the hashed ids",
+  init: "Register tracehound in the Cmoniq tools registry and install its IDE skill",
+  update: "Refresh tracehound registry metadata and installed IDE skills",
+  doctor: "Verify archive directory readability, tools registry entry, and installed IDE skills",
   "install-skill": "Install the skill of the deck of tracehound into the skill folders of the IDEs",
   "check-skill": "Check the installed skill of tracehound against the deck of the tool",
   "remove-skill": "Remove the installed skill of tracehound from the skill folders of the IDEs",
@@ -95,6 +113,8 @@ const FLAG_LABELS: Readonly<Record<string, string>> = {
   "--siblings": "--siblings",
   "--anonymized": "--anonymized",
   "--ide": "--ide <ide>",
+  "--yes": "--yes",
+  "--purge": "--purge",
   "--dry-run": "--dry-run",
   "--json": "--json",
   "--help": "-h, --help",
@@ -109,6 +129,8 @@ const FLAG_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "--siblings": "Add the lanes of the sibling tools that are installed (session and trace)",
   "--anonymized": "The export carries no code, no path, no prompt and no secret",
   "--ide": `The IDE the skill is written into (${AGENTIC_IDES.join(", ")})`,
+  "--yes": "Apply changes during init instead of previewing",
+  "--purge": "Purge tool-owned configuration on uninstall (shared cmon-logging archives stay untouched)",
   "--dry-run": "Write nothing and say what would happen",
   "--json": "The result as JSON on stdout",
   "--help": "The usage of the command",

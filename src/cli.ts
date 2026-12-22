@@ -21,6 +21,14 @@ import {
   unreadableDirRefusal,
   unknownIdeRefusal,
 } from "./refusals.js"
+import {
+  doctorTracehound,
+  initTracehound,
+  renderDoctor,
+  renderInit,
+  renderUpdate,
+  updateTracehound,
+} from "./lifecycle.js"
 import { renderJson, renderText } from "./report.js"
 import {
   checkTracehoundSkills,
@@ -95,7 +103,7 @@ function attachLanes(result: QueryResult, lanes: readonly LaneResult[] | undefin
  * by the rizzler: the command line names the IDE and reads the report of the rizzler.
  */
 function runSkillCommand(
-  command: "install-skill" | "check-skill" | "remove-skill" | "uninstall",
+  command: "init" | "update" | "doctor" | "install-skill" | "check-skill" | "remove-skill" | "uninstall",
   options: TracehoundOptions,
   env: NodeJS.ProcessEnv,
   logger: Logger,
@@ -118,6 +126,28 @@ function runSkillCommand(
   })
 
   try {
+    if (command === "init") {
+      const report = initTracehound({ ...input, yes: options.yes })
+      logger.cprint("INFO", options.json ? JSON.stringify(report, null, 2) : renderInit(report))
+      logger.close(0)
+      return 0
+    }
+    if (command === "update") {
+      const report = updateTracehound(input)
+      logger.cprint("INFO", options.json ? JSON.stringify(report, null, 2) : renderUpdate(report))
+      logger.close(0)
+      return 0
+    }
+    if (command === "doctor") {
+      const report = doctorTracehound({
+        ...(options.dir === undefined ? {} : { dir: options.dir }),
+        ...(ide === undefined ? {} : { ide }),
+        env,
+      })
+      logger.cprint("INFO", options.json ? JSON.stringify(report, null, 2) : renderDoctor(report))
+      logger.close(report.ok ? 0 : EXIT_FAILED)
+      return report.ok ? 0 : EXIT_FAILED
+    }
     if (command === "install-skill") {
       const report = installTracehoundSkills(input)
       logger.cprint("INFO", options.json ? JSON.stringify(report, null, 2) : renderSkillInstall(report))
@@ -182,6 +212,9 @@ export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = p
   const options = parsed.options
   // The commands that work on the skill read no archive: they write into the skill folders.
   if (
+    parsed.command === "init" ||
+    parsed.command === "update" ||
+    parsed.command === "doctor" ||
     parsed.command === "install-skill" ||
     parsed.command === "check-skill" ||
     parsed.command === "remove-skill" ||
