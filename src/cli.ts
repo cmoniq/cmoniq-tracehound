@@ -192,9 +192,14 @@ function packageVersion(): string {
   return typeof parsed.version === "string" && parsed.version.trim() !== "" ? parsed.version.trim() : "0.0.0"
 }
 
+const MUTATING_COMMANDS = new Set(["init", "update", "install-skill", "remove-skill", "uninstall"])
+
 export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = process.env): Promise<number> {
-  const logger = createLogger({ name: "tracehound", env, consolePrefix: false })
   const parsed = parseCommandLine(argv)
+  // Read-only queries, help, version, and refusals must never create, modify, or delete files
+  // inside the scanned cmon-logging archive folder (SRQ-TRH-001).
+  const writeFileLog = parsed.kind === "command" && MUTATING_COMMANDS.has(parsed.command)
+  const logger = createLogger({ name: "tracehound", env, consolePrefix: false, file: writeFileLog })
 
   if (parsed.kind === "help") {
     logger.cprint("INFO", parsed.command === null ? rootUsage() : commandUsage(parsed.command))

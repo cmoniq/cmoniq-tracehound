@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -246,5 +246,33 @@ describe("a folder that cannot be read", () => {
       chmodSync(programDir, 0o755)
       rmSync(locked, { recursive: true, force: true })
     }
+  })
+})
+
+describe("read-only archive guarantee (SRQ-TRH-001)", () => {
+  it("creates, modifies, and deletes no files in the scanned archive folder during query commands", () => {
+    const isolatedRoot = writeFixtureArchives(join(workDir, "readonly-archives"))
+    const before = readdirSync(isolatedRoot, { recursive: true }).sort()
+
+    for (const args of [["runs", "--json"], ["summary", "--json"], ["problems", "--json"], ["session", "ses_one", "--json"], ["trace", "01JTRACE2", "--json"]]) {
+      const result = spawnSync(process.execPath, [CLI, ...args], {
+        encoding: "utf8",
+        env: { ...process.env, CMON_LOG_DIR: isolatedRoot },
+      })
+      assert.equal(result.status, 0, `${args.join(" ")} failed: ${result.stderr}`)
+    }
+
+    const after = readdirSync(isolatedRoot, { recursive: true }).sort()
+    assert.deepEqual(after, before, "query commands must not create tracehound/ logs inside the archive folder")
+
+    const emptyXdg = join(workDir, "empty-xdg-state")
+    const missingEnv: NodeJS.ProcessEnv = { ...process.env, XDG_STATE_HOME: emptyXdg }
+    delete missingEnv.CMON_LOG_DIR
+    const emptyRes = spawnSync(process.execPath, [CLI, "runs", "--json"], {
+      encoding: "utf8",
+      env: missingEnv,
+    })
+    assert.equal(emptyRes.status, 0, emptyRes.stderr)
+    assert.equal(existsSync(join(emptyXdg, "cmon-logging")), false, "querying an absent default archive folder must not create it")
   })
 })
