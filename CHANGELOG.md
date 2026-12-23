@@ -2,6 +2,17 @@
 
 All notable changes to `@cmoniq/cmoniq-tracehound` are documented in this file.
 
+## 0.4.1 - 2026-12-23
+
+### Fixed
+
+- Disable file logging on read-only query commands so inspections leave no log noise behind.
+- Wire `--purge` into the `tracehound uninstall` report so purge actions are reported accurately.
+
+### Documentation
+
+- Document both bundled skills and the exact behavior of `tracehound uninstall --purge`.
+
 ## 0.4.0 - 2026-12-22
 
 ### Added
