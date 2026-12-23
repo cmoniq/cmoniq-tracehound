@@ -21,6 +21,8 @@ export const COMMANDS = [
   "check-skill",
   "remove-skill",
   "uninstall",
+  "telemetry",
+  "feedback",
 ] as const
 
 /** One command of tracehound. */
@@ -65,6 +67,8 @@ export const COMMAND_FLAGS: Readonly<Record<CommandName, readonly string[]>> = {
   "check-skill": ["--ide"],
   "remove-skill": ["--ide", "--dry-run"],
   uninstall: ["--purge", "--dry-run"],
+  telemetry: [],
+  feedback: ["--rating", "--category", "--summary", "--origin", "--dry-run", "--send"],
 }
 
 /** Every flag of the tool, the common ones and the ones of the commands. */
@@ -77,6 +81,11 @@ export const FLAGS = [
   "--yes",
   "--purge",
   "--dry-run",
+  "--rating",
+  "--category",
+  "--summary",
+  "--origin",
+  "--send",
 ] as const
 
 /** The flags of one command: the common ones and the ones that belong to it. */
@@ -102,6 +111,8 @@ export const COMMAND_HELP: Readonly<Record<CommandName, string>> = {
   "check-skill": "Check the installed skills of tracehound against the deck of the tool",
   "remove-skill": "Remove the installed skills of tracehound from the skill folders of the IDEs",
   uninstall: "Remove the installed skills of tracehound and unregister it from the Cmoniq tools registry",
+  telemetry: "Inspect, preview, enable, mute, disable, or rotate optional anonymous telemetry",
+  feedback: "Preview (default) or send redacted voluntary product feedback",
 }
 
 /** The label of a flag in the usage, the way the reader writes it. */
@@ -116,6 +127,11 @@ const FLAG_LABELS: Readonly<Record<string, string>> = {
   "--yes": "--yes",
   "--purge": "--purge",
   "--dry-run": "--dry-run",
+  "--rating": "--rating <1-5>",
+  "--category": "--category <cat>",
+  "--summary": "--summary <text>",
+  "--origin": "--origin <kind>",
+  "--send": "--send",
   "--json": "--json",
   "--help": "-h, --help",
 }
@@ -132,6 +148,11 @@ const FLAG_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "--yes": "Apply changes during init instead of previewing",
   "--purge": "Purge the tool-owned configuration on uninstall; tracehound keeps none of its own, so the shared archives stay untouched",
   "--dry-run": "Write nothing and say what would happen",
+  "--rating": "Optional 1-5 satisfaction rating for feedback",
+  "--category": "Feedback category (praise, false_refusal, deadlock, install_stall, cli_error, docs_gap, feature_request, uninstall, other)",
+  "--summary": "Short feedback summary (auto-redacted before preview or send)",
+  "--origin": "Feedback origin (human or agent_assisted)",
+  "--send": "Send feedback instead of previewing dry-run output",
   "--json": "The result as JSON on stdout",
   "--help": "The usage of the command",
 }
@@ -148,6 +169,10 @@ const FLAG_VALUES: Readonly<Record<string, string>> = {
   "--program": "the name of a program",
   "--limit": "a number of entries above zero",
   "--ide": "the name of an IDE (opencode, claude-code, antigravity, codex)",
+  "--rating": "an integer from 1 to 5",
+  "--category": "a feedback category name",
+  "--summary": "a short summary string",
+  "--origin": "human or agent_assisted",
 }
 
 /** The label of a flag, the way the reader writes it: "--dir <path>". */

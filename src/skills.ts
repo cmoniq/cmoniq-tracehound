@@ -9,22 +9,26 @@
  * tracehound keeps what only it knows: the folder of its deck and the skills the deck holds.
  */
 import { existsSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { cmoniqToolsPath, removeCmoniqToolEntry } from "@cmoniq/cmoniq-config"
+import { cmoniqToolsPath, removeCmoniqToolEntry, type CmoniqPushFunction } from "@cmoniq/cmoniq-config"
 import { detectInstalledIdes, skillAreaDir, type AgenticIde } from "@cmoniq/cmoniq-ide-adapter"
 import {
   checkToolSkills,
   installToolSkills,
   loadRizzdeck,
+  pushRizzplay,
   removeToolSkills,
   validateRizzdeck,
+  type PushRizzplayOptions,
+  type PushRizzplayReport,
   type Rizzdeck,
   type SkillCheckReport,
   type SkillInstallReport,
   type SkillRemoveReport,
   type SkillTarget,
 } from "@cmoniq/cmoniq-rizzler"
+import { clearTracehoundInstallIdIfLastPurged } from "./telemetry.js"
 
 /** The name of the tool in the registry of the tools of the machine. */
 const TOOL_NAME = "tracehound"
@@ -97,6 +101,23 @@ function idesOf(ide: AgenticIde | undefined, env: NodeJS.ProcessEnv): AgenticIde
   return ide === undefined ? detectInstalledIdes(env) : [ide]
 }
 
+/** Resolve the pushFunction record for `tools.tracehound` in `cmoniq-tools.json` (SRQ-TRH-007). */
+export function tracehoundPushFunction(folder: string): CmoniqPushFunction {
+  return { entry: resolve(folder, "../dist/src/skills.js"), push: "pushTracehoundRizzplay" }
+}
+
+/** Rizzplay push function invoked by rizzstructions to refresh tracehound's compiled rizzplay (SRQ-TRH-007). */
+export function pushTracehoundRizzplay(options: PushRizzplayOptions = {}): PushRizzplayReport {
+  const folder = deckFolder()
+  return pushRizzplay({
+    tool: TOOL_NAME,
+    ...(folder === undefined ? {} : { deckFolder: folder }),
+    env: options.env ?? process.env,
+    dryRun: options.dryRun,
+    base: options.base,
+  })
+}
+
 /**
  * Install the skills of tracehound into the skill folders of the machine.
  *
@@ -111,7 +132,7 @@ export function installTracehoundSkills(input: SkillCommandInput = {}): SkillIns
   const report = installToolSkills({
     tool: TOOL_NAME,
     deck,
-    ...(folder === undefined ? {} : { deckFolder: folder }),
+    ...(folder === undefined ? {} : { deckFolder: folder, pushFunction: tracehoundPushFunction(folder) }),
     ides: idesOf(input.ide, env),
     env,
     ...(input.dryRun === true ? { dryRun: true } : {}),
@@ -241,6 +262,9 @@ export function uninstallTracehound(input: TracehoundUninstallInput = {}): Trace
   const registryPath = cmoniqToolsPath(env)
   const skillReport = removeTracehoundSkills(input)
   const registryRemoved = dryRun ? false : removeCmoniqToolEntry(registryPath, TOOL_NAME)
+  if (!dryRun && input.purge === true) {
+    clearTracehoundInstallIdIfLastPurged(env)
+  }
   return {
     ok: true,
     tool: TOOL_NAME,

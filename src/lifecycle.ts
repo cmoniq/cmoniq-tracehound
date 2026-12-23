@@ -10,6 +10,7 @@ import {
   readCmoniqToolsRegistry,
   upsertCmoniqToolEntry,
   xdgStateHome,
+  type TelemetryDoctorStatus,
 } from "@cmoniq/cmoniq-config"
 import type { AgenticIde } from "@cmoniq/cmoniq-ide-adapter"
 import type { SkillInstallReport } from "@cmoniq/cmoniq-rizzler"
@@ -17,8 +18,10 @@ import {
   checkTracehoundSkills,
   deckFolder,
   installTracehoundSkills,
+  tracehoundPushFunction,
   type SkillCommandInput,
 } from "./skills.js"
+import { readTracehoundTelemetryStatus } from "./telemetry.js"
 
 const TOOL_NAME = "tracehound"
 const TOOL_PACKAGE = "@cmoniq/cmoniq-tracehound"
@@ -63,6 +66,7 @@ export interface TracehoundDoctorReport {
   readonly tool: typeof TOOL_NAME
   readonly registryPath: string
   readonly archiveDir: string
+  readonly telemetry: TelemetryDoctorStatus
   readonly checks: readonly TracehoundDoctorCheck[]
 }
 
@@ -80,7 +84,7 @@ function ensureRegistryPackage(env: NodeJS.ProcessEnv, folder: string | undefine
     ...existing,
     package: TOOL_PACKAGE,
     enabled: existing?.enabled ?? true,
-    ...(folder === undefined ? {} : { rizzdeck: folder }),
+    ...(folder === undefined ? {} : { rizzdeck: folder, pushFunction: tracehoundPushFunction(folder) }),
   })
   return registryPath
 }
@@ -217,6 +221,7 @@ export function doctorTracehound(input: {
     tool: TOOL_NAME,
     registryPath,
     archiveDir,
+    telemetry: readTracehoundTelemetryStatus(env),
     checks,
   }
 }

@@ -26,3 +26,5 @@ Read-only agent-first CLI and TypeScript library for inspecting `cmon-logging` a
 - `tracehound doctor [--dir <path>] [--ide <ide>] [--json]`
 - `tracehound install-skill | check-skill | remove-skill [--ide <ide>] [--dry-run] [--json]`
 - `tracehound uninstall [--purge] [--dry-run] [--json]`
+- `tracehound telemetry [status|preview|enable|mute|disable|reset-id] [--json]`
+- `tracehound feedback [--rating 1-5] [--category <cat>] [--summary <text>] [--origin human|agent_assisted] [--dry-run|--send] [--json]`

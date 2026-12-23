@@ -44,6 +44,12 @@ import {
 import { AGENTIC_IDES } from "@cmoniq/cmoniq-ide-adapter"
 import { composeSiblingLanes, type LaneResult } from "./siblings.js"
 import { executeStreamingQuery, type StreamQueryOutcome } from "./stream-queries.js"
+import {
+  finalizeTracehoundCliTelemetry,
+  maybeDispatchTracehoundUninstallPulse,
+  runTracehoundFeedbackCommand,
+  runTracehoundTelemetryCommand,
+} from "./telemetry.js"
 import { parseSince } from "./time-window.js"
 import { commandUsage, rootUsage } from "./usage.js"
 
@@ -102,12 +108,12 @@ function attachLanes(result: QueryResult, lanes: readonly LaneResult[] | undefin
  * The skill is compiled from the deck of the tool and written into the skill folders of the IDEs
  * by the rizzler: the command line names the IDE and reads the report of the rizzler.
  */
-function runSkillCommand(
+async function runSkillCommand(
   command: "init" | "update" | "doctor" | "install-skill" | "check-skill" | "remove-skill" | "uninstall",
   options: TracehoundOptions,
   env: NodeJS.ProcessEnv,
   logger: Logger,
-): number {
+): Promise<number> {
   const ide = options.ide === undefined ? undefined : AGENTIC_IDES.find((id) => id === options.ide)
   if (options.ide !== undefined && ide === undefined) {
     return refuse(logger, unknownIdeRefusal(options.ide))
@@ -163,6 +169,9 @@ function runSkillCommand(
       return report.upToDate ? 0 : EXIT_FAILED
     }
     if (command === "uninstall") {
+      if (!options.dryRun) {
+        await maybeDispatchTracehoundUninstallPulse({ env })
+      }
       const report = uninstallTracehound({
         ...input,
         ...(options.purge ? { purge: true } : {}),
@@ -218,6 +227,16 @@ export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = p
   if (parsed.kind === "refusal") return refuse(logger, parsed.message)
 
   const options = parsed.options
+  if (parsed.command === "telemetry") {
+    const code = runTracehoundTelemetryCommand(parsed.rawArgs ?? [], { env, logger })
+    logger.close(code)
+    return code
+  }
+  if (parsed.command === "feedback") {
+    const code = await runTracehoundFeedbackCommand(parsed.rawArgs ?? [], { env, logger })
+    logger.close(code)
+    return code
+  }
   // The commands that work on the skill read no archive: they write into the skill folders.
   if (
     parsed.command === "init" ||
@@ -228,7 +247,9 @@ export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = p
     parsed.command === "remove-skill" ||
     parsed.command === "uninstall"
   ) {
-    return runSkillCommand(parsed.command, options, env, logger)
+    const code = await runSkillCommand(parsed.command, options, env, logger)
+    finalizeTracehoundCliTelemetry(argv, code, env)
+    return code
   }
   // The export exists only in its anonymized form: there is no other export to ask for.
   if (parsed.command === "export-diagnostics" && !options.anonymized) {
@@ -303,6 +324,7 @@ export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = p
   const result = attachLanes(outcome.result, lanes)
   logger.cprint("INFO", options.json ? renderJson(result) : renderText(result))
   logger.close(0)
+  finalizeTracehoundCliTelemetry(argv, 0, env)
   return 0
 }
 

@@ -50,6 +50,7 @@ export type ParsedCommandLine =
       readonly kind: "command"
       readonly command: CommandName
       readonly id?: string
+      readonly rawArgs?: readonly string[]
       readonly options: TracehoundOptions
     }
   | { readonly kind: "refusal"; readonly message: string }
@@ -70,7 +71,9 @@ function valueAfter(words: readonly string[], index: number): string | undefined
 }
 
 /** The flags that take no value. */
-const BOOLEAN_FLAGS = ["--json", "--siblings", "--anonymized", "--yes", "--purge", "--dry-run", "--help"] as const
+const BOOLEAN_FLAGS = ["--json", "--siblings", "--anonymized", "--yes", "--purge", "--dry-run", "--send", "--help"] as const
+
+const TELEMETRY_SUBCOMMANDS = new Set(["status", "preview", "enable", "mute", "disable", "reset-id"])
 
 /** Reads the command line of tracehound. */
 export function parseCommandLine(argv: readonly string[]): ParsedCommandLine {
@@ -145,7 +148,10 @@ export function parseCommandLine(argv: readonly string[]): ParsedCommandLine {
     else if (flag === "--since") since = value
     else if (flag === "--program") program = value
     else if (flag === "--ide") ide = value
-    else {
+    else if (flag === "--rating" || flag === "--category" || flag === "--summary" || flag === "--origin") {
+      // Validated and parsed by runFeedbackCliCommand in telemetry.ts.
+      continue
+    } else {
       const parsed = Number.parseInt(value.trim(), 10)
       if (!Number.isInteger(parsed) || parsed <= 0 || String(parsed) !== value.trim()) {
         return { kind: "refusal", message: badLimitRefusal(value) }
@@ -166,6 +172,18 @@ export function parseCommandLine(argv: readonly string[]): ParsedCommandLine {
     yes,
     purge,
     dryRun,
+  }
+
+  if (command === "telemetry") {
+    if (ids.length > 1) return { kind: "refusal", message: unexpectedIdRefusal(command, ids[1]) }
+    if (ids.length === 1 && !TELEMETRY_SUBCOMMANDS.has(ids[0])) {
+      return { kind: "refusal", message: unexpectedIdRefusal(command, ids[0]) }
+    }
+    return { kind: "command", command, rawArgs: words, options }
+  }
+  if (command === "feedback") {
+    if (ids.length > 0) return { kind: "refusal", message: unexpectedIdRefusal(command, ids[0]) }
+    return { kind: "command", command, rawArgs: words, options }
   }
 
   if (!wantsId(command)) {

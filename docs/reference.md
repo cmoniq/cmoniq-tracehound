@@ -37,6 +37,8 @@ tracehound <command> [options]
 | `check-skill` | — | `--ide <ide>` | Verify the installed skills match the compiled deck (exits `1` on drift) |
 | `remove-skill` | — | `--ide <ide>`, `--dry-run` | Remove the recorded skill files of tracehound from IDE skill folders |
 | `uninstall` | — | `--purge`, `--dry-run` | Remove the installed skills of tracehound and unregister `tools.tracehound` from `cmoniq-tools.json` |
+| `telemetry` | `[status\|preview\|enable\|mute\|disable\|reset-id]` | — | Inspect, preview, enable, mute, disable, or rotate optional anonymous telemetry (`dailyPulse` defaults to off) |
+| `feedback` | — | `--rating`, `--category`, `--summary`, `--origin`, `--dry-run`, `--send` | Preview (default) or send redacted voluntary product feedback |
 
 ### Options
 
