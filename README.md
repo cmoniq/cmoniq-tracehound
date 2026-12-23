@@ -138,8 +138,8 @@ tracehound install-skill                           # 4. Install the use-tracehou
 | `tracehound problems` | Show `WARN` and `ERROR` lines ordered newest first |
 | `tracehound summary` | Aggregate runs, lines, levels, errors, warnings, and time bounds per program |
 | `tracehound export-diagnostics --anonymized` | Emit allowlist-only anonymized metrics JSON to stdout (no network calls) |
-| `tracehound install-skill` / `check-skill` / `remove-skill` | Install, verify, or remove the compiled `use-tracehound` IDE skill |
-| `tracehound uninstall` | Remove installed `use-tracehound` IDE skills and unregister `tracehound` from `cmoniq-tools.json` |
+| `tracehound install-skill` / `check-skill` / `remove-skill` | Install, verify, or remove the compiled `use-tracehound` and `install-tracehound` IDE skills |
+| `tracehound uninstall` | Remove the installed IDE skills of tracehound and unregister `tracehound` from `cmoniq-tools.json` |
 
 <!-- generated: public-kit.readme-footer -->
 ## Documentation

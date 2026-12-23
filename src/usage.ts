@@ -98,10 +98,10 @@ export const COMMAND_HELP: Readonly<Record<CommandName, string>> = {
   init: "Register tracehound in the Cmoniq tools registry and install its IDE skill",
   update: "Refresh tracehound registry metadata and installed IDE skills",
   doctor: "Verify archive directory readability, tools registry entry, and installed IDE skills",
-  "install-skill": "Install the skill of the deck of tracehound into the skill folders of the IDEs",
-  "check-skill": "Check the installed skill of tracehound against the deck of the tool",
-  "remove-skill": "Remove the installed skill of tracehound from the skill folders of the IDEs",
-  uninstall: "Remove the installed skill of tracehound and unregister it from the Cmoniq tools registry",
+  "install-skill": "Install the skills of the deck of tracehound into the skill folders of the IDEs",
+  "check-skill": "Check the installed skills of tracehound against the deck of the tool",
+  "remove-skill": "Remove the installed skills of tracehound from the skill folders of the IDEs",
+  uninstall: "Remove the installed skills of tracehound and unregister it from the Cmoniq tools registry",
 }
 
 /** The label of a flag in the usage, the way the reader writes it. */
@@ -130,7 +130,7 @@ const FLAG_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "--anonymized": "The export carries no code, no path, no prompt and no secret",
   "--ide": `The IDE the skill is written into (${AGENTIC_IDES.join(", ")})`,
   "--yes": "Apply changes during init instead of previewing",
-  "--purge": "Purge tool-owned configuration on uninstall (shared cmon-logging archives stay untouched)",
+  "--purge": "Purge the tool-owned configuration on uninstall; tracehound keeps none of its own, so the shared archives stay untouched",
   "--dry-run": "Write nothing and say what would happen",
   "--json": "The result as JSON on stdout",
   "--help": "The usage of the command",

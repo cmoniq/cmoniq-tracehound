@@ -66,6 +66,6 @@ tracehound uninstall --dry-run --json
 # Remove installed skills and unregister tracehound (cmon-logging archives stay untouched)
 tracehound uninstall --json
 
-# Remove installed skills, unregister tracehound, and purge tool-owned configuration
+# The same removal; tracehound keeps no configuration of its own, so --purge has nothing to purge
 tracehound uninstall --purge --json
 ```

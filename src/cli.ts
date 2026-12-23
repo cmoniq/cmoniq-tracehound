@@ -163,7 +163,10 @@ function runSkillCommand(
       return report.upToDate ? 0 : EXIT_FAILED
     }
     if (command === "uninstall") {
-      const report = uninstallTracehound(input)
+      const report = uninstallTracehound({
+        ...input,
+        ...(options.purge ? { purge: true } : {}),
+      })
       logger.cprint("INFO", options.json ? JSON.stringify(report, null, 2) : renderUninstall(report))
       logger.close(0)
       return 0

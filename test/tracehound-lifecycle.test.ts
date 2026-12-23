@@ -1,9 +1,11 @@
 /**
- * Full 4-command lifecycle tests for tracehound: init, update, doctor --json, uninstall --purge.
+ * Full 4-command lifecycle tests for tracehound: init, update, doctor --json, and uninstall --purge.
+ *
+ * The uninstall proves the report of the flag and that the archives of the machine survive it.
  */
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
@@ -24,9 +26,15 @@ function makeMachine() {
     CMON_LOG_DIR: join(root, "logs"),
   }
   mkdirSync(join(home, ".claude", "plugins"), { recursive: true })
+  // An archive of another tool: the uninstall of tracehound must never touch it.
+  const archiveDir = join(root, "logs", "mytool")
+  mkdirSync(archiveDir, { recursive: true })
+  const archiveFile = join(archiveDir, "20260101_120000_000_mytool.log")
+  writeFileSync(archiveFile, "2026-01-01T12:00:00.000Z INFO mytool started\n")
   return {
     root,
     env,
+    archiveFile,
     registryPath: env.CMONIQ_TOOLS_FILE!,
     cleanup: () => rmSync(root, { recursive: true, force: true }),
   }
@@ -78,8 +86,26 @@ test("tracehound init, doctor --json, update, and uninstall --purge obey the 4-c
 
     const uninstall = run(machine.env, ["uninstall", "--purge", "--json"])
     assert.equal(uninstall.status, 0, uninstall.stderr)
+    const report = JSON.parse(uninstall.stdout) as {
+      ok: boolean
+      purgeRequested: boolean
+      purged: string[]
+      registryRemoved: boolean
+      removed: string[]
+    }
+    assert.equal(report.ok, true)
+    // The flag of the uniform lifecycle reaches the report: tracehound keeps no configuration
+    // of its own, so there is nothing to purge and the report says so.
+    assert.equal(report.purgeRequested, true)
+    assert.deepEqual(report.purged, [])
+    assert.equal(report.registryRemoved, true)
+    // Both skills of the deck are taken off the machine.
+    assert.equal(report.removed.length, 2, report.removed.join(", "))
     const after = JSON.parse(readFileSync(machine.registryPath, "utf8")) as { tools: Record<string, unknown> }
     assert.equal(after.tools["tracehound"], undefined)
+    // The archives of the machine stay untouched: the uninstall of a read-only tool never
+    // touches the logs of cmon-logging.
+    assert.equal(existsSync(machine.archiveFile), true, "the archive of the machine must survive the uninstall")
   } finally {
     machine.cleanup()
   }

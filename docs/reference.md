@@ -33,10 +33,10 @@ tracehound <command> [options]
 | `init` | — | `--ide <ide>`, `--yes`, `--dry-run` | Register `tools.tracehound` in `cmoniq-tools.json` and install compiled IDE skills (previews without `--yes`) |
 | `update` | — | `--ide <ide>`, `--dry-run` | Refresh `tools.tracehound` registry metadata and installed IDE skills |
 | `doctor` | — | `--dir <path>`, `--ide <ide>` | Verify archive directory readability, tools-registry entry, and installed IDE skills |
-| `install-skill` | — | `--ide <ide>`, `--dry-run` | Install compiled `skills/use-tracehound/SKILL.md` into IDE skill folders |
-| `check-skill` | — | `--ide <ide>` | Verify installed `use-tracehound` skills match the compiled deck (exits `1` on drift) |
-| `remove-skill` | — | `--ide <ide>`, `--dry-run` | Remove recorded `use-tracehound` skill files from IDE skill folders |
-| `uninstall` | — | `--purge`, `--dry-run` | Remove installed `use-tracehound` skill files and unregister `tools.tracehound` from `cmoniq-tools.json` |
+| `install-skill` | — | `--ide <ide>`, `--dry-run` | Install the compiled skills of the deck (`use-tracehound`, `install-tracehound`) into IDE skill folders |
+| `check-skill` | — | `--ide <ide>` | Verify the installed skills match the compiled deck (exits `1` on drift) |
+| `remove-skill` | — | `--ide <ide>`, `--dry-run` | Remove the recorded skill files of tracehound from IDE skill folders |
+| `uninstall` | — | `--purge`, `--dry-run` | Remove the installed skills of tracehound and unregister `tools.tracehound` from `cmoniq-tools.json` |
 
 ### Options
 
@@ -52,7 +52,7 @@ Every command accepts `--json` and `-h` / `--help`. Unknown commands or flags be
 | `--anonymized` | `export-diagnostics` | Boolean (required) | Refused with exit `2` if omitted |
 | `--ide <ide>` | Lifecycle and skill commands | `opencode`, `claude-code`, `antigravity`, `codex` | All detected IDEs on the machine |
 | `--yes` | `init` | Boolean | Apply changes instead of previewing |
-| `--purge` | `uninstall` | Boolean | Purge tool-owned configuration (shared `cmon-logging` archives stay untouched) |
+| `--purge` | `uninstall` | Boolean | Purge the tool-owned configuration; tracehound keeps none of its own, so the shared `cmon-logging` archives stay untouched and the report lists no purged path |
 | `--dry-run` | `init`, `update`, `install-skill`, `remove-skill`, `uninstall` | Boolean | Preview without writing or deleting files |
 | `--json` | All commands | Boolean | Machine-readable JSON on `stdout` |
 | `-h`, `--help` | Root and all commands | Boolean | Print usage for that command level and exit `0` |
@@ -105,7 +105,7 @@ Output is constructed strictly from an allowlist and never reads source code, pr
 
 ## Bundled Skill & Rizzdeck
 
-`skills/use-tracehound/SKILL.md` and `rizzplay/tracehound.json` are compiled from `rizzdeck/` via `@cmoniq/cmoniq-rizzler`. When `rizzstructions` governs an IDE, `tracehound install-skill` defers to `rizzstructions` so the skill is not duplicated.
+`skills/use-tracehound/SKILL.md`, `skills/install-tracehound/SKILL.md` and `rizzplay/tracehound.json` are compiled from `rizzdeck/` via `@cmoniq/cmoniq-rizzler`. When `rizzstructions` governs an IDE, `tracehound install-skill` defers to `rizzstructions` so the skill is not duplicated.
 
 ---
 

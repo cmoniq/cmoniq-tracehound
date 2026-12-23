@@ -73,6 +73,7 @@ export {
   tracehoundDeck,
   uninstallTracehound,
   type SkillCommandInput,
+  type TracehoundUninstallInput,
   type TracehoundUninstallReport,
 } from "./skills.js"
 export {

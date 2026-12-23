@@ -112,20 +112,39 @@ describe("the command line of the skill of tracehound", () => {
 
     const dry = run(["uninstall", "--dry-run", "--json"])
     assert.equal(dry.code, 0, dry.stderr)
-    const dryReport = JSON.parse(dry.stdout) as { ok: boolean; dryRun: boolean; registryRemoved: boolean; removed: string[] }
+    const dryReport = JSON.parse(dry.stdout) as {
+      ok: boolean
+      dryRun: boolean
+      registryRemoved: boolean
+      purgeRequested: boolean
+      purged: string[]
+      removed: string[]
+    }
     assert.equal(dryReport.ok, true)
     assert.equal(dryReport.dryRun, true)
     assert.equal(dryReport.registryRemoved, false)
+    // Without the flag there is no purge to report, and tracehound keeps no configuration.
+    assert.equal(dryReport.purgeRequested, false)
+    assert.deepEqual(dryReport.purged, [])
     assert.ok(dryReport.removed.includes(skillFile))
     assert.equal(existsSync(skillFile), true)
     assert.ok(readCmoniqToolsRegistry(registryPath).tools["tracehound"])
 
     const removed = run(["uninstall", "--json"])
     assert.equal(removed.code, 0, removed.stderr)
-    const report = JSON.parse(removed.stdout) as { ok: boolean; dryRun: boolean; registryRemoved: boolean; removed: string[] }
+    const report = JSON.parse(removed.stdout) as {
+      ok: boolean
+      dryRun: boolean
+      registryRemoved: boolean
+      purgeRequested: boolean
+      purged: string[]
+      removed: string[]
+    }
     assert.equal(report.ok, true)
     assert.equal(report.dryRun, false)
     assert.equal(report.registryRemoved, true)
+    assert.equal(report.purgeRequested, false)
+    assert.deepEqual(report.purged, [])
     assert.ok(report.removed.includes(skillFile))
     assert.equal(existsSync(skillFile), false)
     const afterRegistry = readCmoniqToolsRegistry(registryPath)

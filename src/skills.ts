@@ -211,6 +211,22 @@ export interface TracehoundUninstallReport {
   readonly registryPath: string
   readonly registryRemoved: boolean
   readonly dryRun: boolean
+  /** True when the command line asked for the tool-owned configuration to be purged. */
+  readonly purgeRequested: boolean
+  /**
+   * The tool-owned configuration that `--purge` removed.
+   *
+   * tracehound keeps no configuration of its own: it reads the archives of cmon-logging and the
+   * registry of the tools, and both belong to other tools. The list is therefore empty, and the
+   * report says so instead of leaving the reader to guess what the flag purged.
+   */
+  readonly purged: readonly string[]
+}
+
+/** What a caller asks for when it uninstalls tracehound. */
+export interface TracehoundUninstallInput extends SkillCommandInput {
+  /** Purge the tool-owned configuration of tracehound; tracehound keeps none of its own. */
+  readonly purge?: boolean
 }
 
 /**
@@ -219,7 +235,7 @@ export interface TracehoundUninstallReport {
  * Every other tool in the registry, every developer-authored skill, and all `cmon-logging`
  * archives stay untouched.
  */
-export function uninstallTracehound(input: SkillCommandInput = {}): TracehoundUninstallReport {
+export function uninstallTracehound(input: TracehoundUninstallInput = {}): TracehoundUninstallReport {
   const env = input.env ?? process.env
   const dryRun = input.dryRun === true
   const registryPath = cmoniqToolsPath(env)
@@ -234,6 +250,9 @@ export function uninstallTracehound(input: SkillCommandInput = {}): TracehoundUn
     registryPath,
     registryRemoved,
     dryRun,
+    purgeRequested: input.purge === true,
+    // tracehound is stateless: it owns no configuration file, so a purge has nothing to remove.
+    purged: [],
   }
 }
 
@@ -249,6 +268,9 @@ export function renderUninstall(report: TracehoundUninstallReport): string {
       : report.registryRemoved
         ? `  registry: removed tracehound from ${report.registryPath}`
         : `  registry: tracehound was not registered in ${report.registryPath}`,
+    report.purgeRequested
+      ? "  config: --purge removed nothing; tracehound keeps no configuration of its own"
+      : "  config: tracehound keeps no configuration of its own, so there is nothing to purge",
     '  archives: cmon-logging archives stay untouched; run "npm uninstall -g @cmoniq/cmoniq-tracehound" to remove the CLI itself',
   ]
   return lines.join("\n")
