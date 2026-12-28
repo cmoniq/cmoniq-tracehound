@@ -10,13 +10,16 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { xdgStateHome } from "@cmoniq/cmoniq-config"
 import { createLogger, type Logger } from "@cmoniq/cmoniq-logging"
+import { isProCommand, loadTracehoundExtension } from "./extension.js"
 import { parseCommandLine, type TracehoundOptions } from "./options.js"
 import type { LinesResult, QueryResult } from "./queries.js"
 import { RedactorFailure } from "./diagnostics.js"
 import {
   badSinceRefusal,
+  brokenProExtensionRefusal,
   missingAnonymizedRefusal,
   missingDirRefusal,
+  missingProExtensionRefusal,
   redactorFailureRefusal,
   unreadableDirRefusal,
   unknownIdeRefusal,
@@ -204,14 +207,46 @@ function packageVersion(): string {
 const MUTATING_COMMANDS = new Set(["init", "update", "install-skill", "remove-skill", "uninstall"])
 
 export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = process.env): Promise<number> {
+  const first = argv[0]
+  if ((first === "--version" || first === "-V") && argv.length === 1) {
+    const logger = createLogger({ name: "tracehound", env, consolePrefix: false, file: false })
+    logger.cprint("INFO", packageVersion())
+    logger.close(0)
+    return 0
+  }
+
+  // Pro commands (diff, report, ui) always run read-only with file:false logging (SRQ-TRH-009, SRQ-TRH-016).
+  if (first !== undefined && isProCommand(first)) {
+    const logger = createLogger({ name: "tracehound", env, consolePrefix: false, file: false })
+    const loaded = await loadTracehoundExtension(env, logger)
+    if (loaded.status === "absent") {
+      return refuse(logger, missingProExtensionRefusal(first, loaded.specifier))
+    }
+    if (loaded.status === "invalid") {
+      return fail(logger, brokenProExtensionRefusal(first, loaded.specifier, loaded.reason))
+    }
+    const code = await loaded.extension.runCommand({
+      command: first,
+      args: argv.slice(1),
+      env,
+      logger,
+      binName: "tracehound",
+    })
+    logger.close(code)
+    finalizeTracehoundCliTelemetry(argv, code, env)
+    return code
+  }
+
   const parsed = parseCommandLine(argv)
   // Read-only queries, help, version, and refusals must never create, modify, or delete files
   // inside the scanned cmon-logging archive folder (SRQ-TRH-001).
   const writeFileLog = parsed.kind === "command" && MUTATING_COMMANDS.has(parsed.command)
   const logger = createLogger({ name: "tracehound", env, consolePrefix: false, file: writeFileLog })
+  const loaded = await loadTracehoundExtension(env, logger)
 
   if (parsed.kind === "help") {
-    logger.cprint("INFO", parsed.command === null ? rootUsage() : commandUsage(parsed.command))
+    const extraCommands = loaded.status === "loaded" ? loaded.extension.commands : undefined
+    logger.cprint("INFO", parsed.command === null ? rootUsage(extraCommands) : commandUsage(parsed.command))
     logger.debug("the usage was printed.", {
       event: "tracehound.usage.printed",
       command: parsed.command ?? "",
@@ -285,6 +320,9 @@ export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = p
       since,
       program: options.program ?? null,
       limit: options.limit,
+      category: options.category ?? null,
+      hideOldBuilds: options.hideOldBuilds,
+      env,
     })
   } catch (cause) {
     // The redactor is the second gate of the export: a gate that fails leaves no export behind,
@@ -339,5 +377,13 @@ function isDirectInvocation(): boolean {
 }
 
 if (isDirectInvocation()) {
-  process.exitCode = await runCli(process.argv.slice(2))
+  runCli(process.argv.slice(2)).then(
+    (code) => {
+      process.exitCode = code
+    },
+    (error) => {
+      process.stderr.write(`${error instanceof Error ? error.stack ?? error.message : String(error)}\n`)
+      process.exitCode = EXIT_FAILED
+    },
+  )
 }

@@ -1,137 +1,39 @@
 /**
- * The queries of tracehound: the runs, the lines of a session, the lines of a trace, the
- * problems and the summary of a folder of archives.
- *
- * Every query is a pure function of the lines that were read and of the options of the command
- * line, so the same archives always give the same answer.
+ * The pure in-memory queries of tracehound: runs, session, trace, problems, and summary.
  */
+import { buildIdentitiesByArchive, UNKNOWN_BUILD_IDENTITY, type ArchiveLine } from "./archives.js"
 import {
-  buildIdentitiesByArchive,
-  UNKNOWN_BUILD_IDENTITY,
-  type ArchiveKind,
-  type ArchiveLine,
-} from "./archives.js"
-import type { DiagnosticsExport } from "./diagnostics.js"
+  classifyBuildFreshness,
+  classifyProblemCategory,
+  createInstalledBuildResolver,
+  emptyCategoryCounts,
+  emptyFreshnessCounts,
+  type BuildFreshness,
+  type ProblemCategory,
+} from "./classify.js"
+import type {
+  LineRecord,
+  LinesResult,
+  ProgramSummary,
+  QueryContext,
+  RunRecord,
+  RunsResult,
+  SummaryResult,
+} from "./query-types.js"
 import type { LaneResult } from "./siblings.js"
 
-/** What every query needs: the lines that were read and the filters of the command line. */
-export interface QueryContext {
-  readonly root: string
-  readonly lines: readonly ArchiveLine[]
-  readonly since: Date | null
-  readonly program: string | null
-  readonly limit: number
-}
-
-/** One line of the result. */
-export interface LineRecord {
-  readonly timestamp: string
-  readonly level: string
-  readonly program: string
-  readonly archive: string
-  readonly event: string | null
-  readonly message: string
-  readonly trace: string | null
-  readonly session: string | null
-  readonly fields: unknown
-}
-
-/** One run of the result. */
-export interface RunRecord {
-  readonly archive: string
-  readonly program: string
-  readonly kind: ArchiveKind
-  readonly session: string | null
-  readonly start: string
-  readonly end: string
-  /** The moment of the run in milliseconds since the epoch; null when no line of it carried a readable moment. */
-  readonly time: number | null
-  readonly lines: number
-  readonly levels: Readonly<Record<string, number>>
-  readonly errors: number
-  readonly warnings: number
-  readonly outcome: "SUCCESS" | "WARN" | "ERROR"
-  readonly traces: readonly string[]
-  /**
-   * The identity of the build that the run recorded in the end line of its archive.
-   *
-   * The identity is the one the archive recorded; a run that recorded none - an archive of a
-   * build that is older than the identity, or the archive of a session, which has no end line -
-   * is `unknown`, and the identity is never guessed from the checkout of the machine.
-   */
-  readonly build_id: string
-}
-
-/** One program of the summary. */
-export interface ProgramSummary {
-  readonly program: string
-  readonly runs: number
-  readonly lines: number
-  readonly levels: Readonly<Record<string, number>>
-  readonly errors: number
-  readonly warnings: number
-  readonly outcome: "SUCCESS" | "WARN" | "ERROR"
-  readonly start: string
-  readonly end: string
-}
-
-/** The result of the runs. */
-export interface RunsResult {
-  readonly command: "runs"
-  readonly dir: string
-  readonly since: string | null
-  readonly program: string | null
-  readonly count: number
-  readonly total: number
-  readonly runs: readonly RunRecord[]
-}
-
-/** The result of the lines of a session, of a trace and of the problems. */
-export interface LinesResult {
-  readonly command: "session" | "trace" | "problems"
-  readonly dir: string
-  readonly id: string | null
-  readonly since: string | null
-  readonly program: string | null
-  readonly count: number
-  readonly total: number
-  readonly lines: readonly LineRecord[]
-  /**
-   * The identities of the builds that the archives of the kept lines recorded.
-   *
-   * Every archive that wrote a kept line contributes the identity it recorded, and an archive
-   * that recorded none contributes `unknown`. The list holds every distinct identity, sorted, so
-   * that two runs of two builds stay apart; a result without a line names no build, and the list
-   * is `unknown`.
-   */
-  readonly build_ids: readonly string[]
-  /** The lanes of the sibling tools; absent when the command line did not ask for them. */
-  readonly lanes?: readonly LaneResult[]
-}
-
-/** The result of the summary. */
-export interface SummaryResult {
-  readonly command: "summary"
-  readonly dir: string
-  readonly since: string | null
-  readonly program: string | null
-  readonly count: number
-  readonly total: number
-  readonly programs: readonly ProgramSummary[]
-  readonly totals: {
-    readonly runs: number
-    readonly lines: number
-    readonly errors: number
-    readonly warnings: number
-    readonly levels: Readonly<Record<string, number>>
-  }
-}
-
-/** The result of every command. */
-export type QueryResult = RunsResult | LinesResult | SummaryResult | DiagnosticsExport
+export type {
+  LineRecord,
+  LinesResult,
+  ProgramSummary,
+  QueryContext,
+  QueryResult,
+  RunRecord,
+  RunsResult,
+  SummaryResult,
+} from "./query-types.js"
 
 function withinWindow(line: ArchiveLine, since: Date | null): boolean {
-  // A line without a readable moment cannot be placed in a window, so it stays out of it.
   if (since === null) return true
   return line.time !== null && line.time >= since.getTime()
 }
@@ -147,7 +49,6 @@ export function filteredLines(context: QueryContext): ArchiveLine[] {
   )
 }
 
-/** The identities of the builds that the archives of the kept lines recorded. */
 function buildIdsOf(lines: readonly ArchiveLine[], identities: Map<string, string>): string[] {
   const ids = new Set<string>()
   for (const line of lines) ids.add(identities.get(line.archive) ?? UNKNOWN_BUILD_IDENTITY)
@@ -181,9 +82,30 @@ function outcomeOf(lines: readonly ArchiveLine[]): "SUCCESS" | "WARN" | "ERROR" 
   return "SUCCESS"
 }
 
+function latestArchiveBuildsOf(
+  lines: readonly ArchiveLine[],
+  identities: ReadonlyMap<string, string>,
+): Map<string, string> {
+  const best = new Map<string, { buildId: string; time: number }>()
+  for (const line of lines) {
+    const buildId = identities.get(line.archive) ?? UNKNOWN_BUILD_IDENTITY
+    if (buildId === UNKNOWN_BUILD_IDENTITY) continue
+    const t = line.time ?? 0
+    const prev = best.get(line.program)
+    if (!prev || t >= prev.time) best.set(line.program, { buildId, time: t })
+  }
+  const result = new Map<string, string>()
+  for (const [prog, entry] of best) result.set(prog, entry.buildId)
+  return result
+}
+
 /** The runs of the archives, the newest first. */
 export function runsResult(context: QueryContext): RunsResult {
   const identities = buildIdentitiesByArchive(context.lines)
+  const latestBuilds = latestArchiveBuildsOf(context.lines, identities)
+  const resolveInstalled = createInstalledBuildResolver(context.env)
+  const hideOldBuilds = context.hideOldBuilds === true
+
   const byArchive = new Map<string, ArchiveLine[]>()
   for (const line of filteredLines(context)) {
     const group = byArchive.get(line.archive)
@@ -191,14 +113,26 @@ export function runsResult(context: QueryContext): RunsResult {
     else byArchive.set(line.archive, [line])
   }
 
-  const runs: RunRecord[] = [...byArchive.entries()].map(([archive, lines]) => {
+  const runs: RunRecord[] = []
+  for (const [archive, lines] of byArchive.entries()) {
     const traces: string[] = []
+    let maxTime: number | null = null
     for (const line of lines) {
       if (line.trace !== null && !traces.includes(line.trace)) traces.push(line.trace)
+      if (line.time !== null && (maxTime === null || line.time > maxTime)) maxTime = line.time
     }
-    return {
+    const buildId = identities.get(archive) ?? UNKNOWN_BUILD_IDENTITY
+    const program = lines[0].program
+    const buildStatus = classifyBuildFreshness({
+      buildId,
+      time: maxTime ?? lines[0].time,
+      installed: resolveInstalled(program),
+      latestArchiveBuildId: latestBuilds.get(program) ?? null,
+    })
+    if (hideOldBuilds && buildStatus === "superseded") continue
+    runs.push({
       archive,
-      program: lines[0].program,
+      program,
       kind: lines[0].kind,
       session: lines[0].session,
       start: lines[0].timestamp,
@@ -210,12 +144,10 @@ export function runsResult(context: QueryContext): RunsResult {
       warnings: lines.filter((line) => line.level === "WARN").length,
       outcome: outcomeOf(lines),
       traces,
-      build_id: identities.get(archive) ?? UNKNOWN_BUILD_IDENTITY,
-    }
-  })
-  // The newest first, by the moment of the run and not by the text of its timestamp: the text
-  // archive and the JSONL archive write the moment in two different forms, and their texts do
-  // not compare as moments do.
+      build_id: buildId,
+      build_status: buildStatus,
+    })
+  }
   runs.sort((left, right) => (right.time ?? 0) - (left.time ?? 0))
 
   return {
@@ -281,25 +213,92 @@ export function traceResult(
 /** The lines that warned or failed, the newest first. */
 export function problemsResult(context: QueryContext): LinesResult {
   const identities = buildIdentitiesByArchive(context.lines)
-  const lines = filteredLines(context)
+  const latestBuilds = latestArchiveBuildsOf(context.lines, identities)
+  const resolveInstalled = createInstalledBuildResolver(context.env)
+  const categoryFilter = context.category ?? null
+  const hideOldBuilds = context.hideOldBuilds === true
+
+  const categories = emptyCategoryCounts()
+  const freshness = emptyFreshnessCounts()
+  const kept: {
+    readonly line: ArchiveLine
+    readonly category: ProblemCategory
+    readonly buildId: string
+    readonly buildStatus: BuildFreshness
+  }[] = []
+
+  const rawProblems = filteredLines(context)
     .filter((line) => line.level === "WARN" || line.level === "ERROR")
     .sort((left, right) => (right.time ?? 0) - (left.time ?? 0))
+
+  for (const line of rawProblems) {
+    const category = classifyProblemCategory(line)
+    if (!category) continue
+    const buildId = identities.get(line.archive) ?? UNKNOWN_BUILD_IDENTITY
+    const buildStatus = classifyBuildFreshness({
+      buildId,
+      time: line.time,
+      installed: resolveInstalled(line.program),
+      latestArchiveBuildId: latestBuilds.get(line.program) ?? null,
+    })
+    if (categoryFilter !== null && category !== categoryFilter) continue
+    if (hideOldBuilds && buildStatus === "superseded") continue
+    categories[category] += 1
+    freshness[buildStatus] += 1
+    kept.push({ line, category, buildId, buildStatus })
+  }
+
   return {
     command: "problems",
     dir: context.root,
     id: null,
     since: context.since?.toISOString() ?? null,
     program: context.program,
-    count: Math.min(lines.length, context.limit),
-    total: lines.length,
-    lines: lines.slice(0, context.limit).map(toRecord),
-    build_ids: buildIdsOf(lines, identities),
+    count: Math.min(kept.length, context.limit),
+    total: kept.length,
+    lines: kept.slice(0, context.limit).map((entry) => ({
+      ...toRecord(entry.line),
+      category: entry.category,
+      build_id: entry.buildId,
+      build_status: entry.buildStatus,
+    })),
+    build_ids: buildIdsOf(
+      kept.map((entry) => entry.line),
+      identities,
+    ),
+    categories,
+    freshness,
   }
 }
 
 /** The counts per program and level. */
 export function summaryResult(context: QueryContext): SummaryResult {
-  const lines = filteredLines(context)
+  const identities = buildIdentitiesByArchive(context.lines)
+  const latestBuilds = latestArchiveBuildsOf(context.lines, identities)
+  const resolveInstalled = createInstalledBuildResolver(context.env)
+  const hideOldBuilds = context.hideOldBuilds === true
+
+  const allFiltered = filteredLines(context)
+  const archiveMaxTime = new Map<string, number>()
+  for (const line of allFiltered) {
+    const t = line.time ?? 0
+    const prev = archiveMaxTime.get(line.archive)
+    if (prev === undefined || t > prev) archiveMaxTime.set(line.archive, t)
+  }
+
+  const lines = hideOldBuilds
+    ? allFiltered.filter((line) => {
+        const buildId = identities.get(line.archive) ?? UNKNOWN_BUILD_IDENTITY
+        const status = classifyBuildFreshness({
+          buildId,
+          time: buildId === UNKNOWN_BUILD_IDENTITY ? line.time : (archiveMaxTime.get(line.archive) ?? line.time),
+          installed: resolveInstalled(line.program),
+          latestArchiveBuildId: latestBuilds.get(line.program) ?? null,
+        })
+        return status !== "superseded"
+      })
+    : allFiltered
+
   const byProgram = new Map<string, ArchiveLine[]>()
   for (const line of lines) {
     const group = byProgram.get(line.program)
@@ -307,8 +306,30 @@ export function summaryResult(context: QueryContext): SummaryResult {
     else byProgram.set(line.program, [line])
   }
 
+  const totalCategories = emptyCategoryCounts()
+  const totalFreshness = emptyFreshnessCounts()
+
   const programs: ProgramSummary[] = [...byProgram.entries()].map(([program, programLines]) => {
     const archives = new Set(programLines.map((line) => line.archive))
+    const installed = resolveInstalled(program)
+    const latestBuild = latestBuilds.get(program) ?? null
+    const categories = emptyCategoryCounts()
+    const freshness = emptyFreshnessCounts()
+    for (const line of programLines) {
+      const cat = classifyProblemCategory(line)
+      if (!cat) continue
+      const buildId = identities.get(line.archive) ?? UNKNOWN_BUILD_IDENTITY
+      const status = classifyBuildFreshness({
+        buildId,
+        time: line.time,
+        installed,
+        latestArchiveBuildId: latestBuild,
+      })
+      categories[cat] += 1
+      freshness[status] += 1
+      totalCategories[cat] += 1
+      totalFreshness[status] += 1
+    }
     return {
       program,
       runs: archives.size,
@@ -316,6 +337,9 @@ export function summaryResult(context: QueryContext): SummaryResult {
       levels: countLevels(programLines),
       errors: programLines.filter((line) => line.level === "ERROR").length,
       warnings: programLines.filter((line) => line.level === "WARN").length,
+      categories,
+      freshness,
+      current_build_id: installed?.identity ?? latestBuild,
       outcome: outcomeOf(programLines),
       start: programLines[0].timestamp,
       end: programLines[programLines.length - 1].timestamp,
@@ -336,6 +360,8 @@ export function summaryResult(context: QueryContext): SummaryResult {
       lines: lines.length,
       errors: lines.filter((line) => line.level === "ERROR").length,
       warnings: lines.filter((line) => line.level === "WARN").length,
+      categories: totalCategories,
+      freshness: totalFreshness,
       levels: countLevels(lines),
     },
   }

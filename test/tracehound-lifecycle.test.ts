@@ -7,9 +7,12 @@ import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
+import { cmoniqToolsPath, upsertCmoniqToolEntry } from "@cmoniq/cmoniq-config"
+import { idePluginSlot, isolatedIdeEnv, resolveInterfaceModulePath, skillAreaDir } from "@cmoniq/cmoniq-ide-adapter"
+import { rizzplayPath } from "@cmoniq/cmoniq-rizzler"
 
 const CLI = fileURLToPath(new URL("../src/cli.js", import.meta.url))
 
@@ -108,5 +111,70 @@ test("tracehound init, doctor --json, update, and uninstall --purge obey the 4-c
     assert.equal(existsSync(machine.archiveFile), true, "the archive of the machine must survive the uninstall")
   } finally {
     machine.cleanup()
+  }
+})
+
+test("tracehound doctor surfaces rizzplay-store and leftover-skill drift details instead of empty parentheses", () => {
+  const root = mkdtempSync(join(tmpdir(), "tracehound-doctor-rizzplay-"))
+  try {
+    const env: NodeJS.ProcessEnv = {
+      PATH: process.env.PATH ?? "",
+      ...isolatedIdeEnv(root),
+      CMON_LOG_DIR: join(root, "logs"),
+    }
+    const registryPath = cmoniqToolsPath(env)
+    const opencodeSkill = join(skillAreaDir("opencode", env), "use-tracehound", "SKILL.md")
+    const storedRizzplay = rizzplayPath(env, "tracehound", "any")
+
+    upsertCmoniqToolEntry(registryPath, "rizzstructions", {
+      package: "@cmoniq/cmoniq-rizzstructions",
+      enabled: true,
+    })
+    upsertCmoniqToolEntry(registryPath, "tracehound", {
+      governedBy: "rizzstructions",
+    })
+    for (const file of idePluginSlot("opencode", resolveInterfaceModulePath(), env).files) {
+      mkdirSync(dirname(file.path), { recursive: true })
+      writeFileSync(file.path, file.content, "utf8")
+    }
+
+    const init = run(env, ["init", "--yes", "--ide", "opencode", "--json"])
+    assert.equal(init.status, 0, init.stderr)
+    assert.equal(existsSync(storedRizzplay), true)
+
+    const okDoctor = run(env, ["doctor", "--ide", "opencode", "--json"])
+    assert.equal(okDoctor.status, 0, okDoctor.stderr)
+
+    // Missing rizzplay in the rizzplay store must be named explicitly in doctor's skills check.
+    rmSync(storedRizzplay, { force: true })
+    const missingDoctor = run(env, ["doctor", "--ide", "opencode", "--json"])
+    assert.equal(missingDoctor.status, 1)
+    const missingPayload = JSON.parse(missingDoctor.stdout) as {
+      ok: boolean
+      checks: Array<{ name: string; ok: boolean; detail: string }>
+    }
+    const missingSkillsCheck = missingPayload.checks.find((check) => check.name === "skills")
+    assert.equal(missingSkillsCheck?.ok, false)
+    assert.equal(missingSkillsCheck?.detail.includes("()"), false)
+    assert.match(missingSkillsCheck?.detail ?? "", /rizzplay/)
+    assert.equal(missingSkillsCheck?.detail.includes(storedRizzplay), true)
+
+    // Leftover skill file in a rizzstructions-served IDE must be named explicitly in doctor's skills check.
+    const updated = run(env, ["update", "--ide", "opencode", "--json"])
+    assert.equal(updated.status, 0, updated.stderr)
+    mkdirSync(dirname(opencodeSkill), { recursive: true })
+    writeFileSync(opencodeSkill, "# leftover skill\n", "utf8")
+    const leftoverDoctor = run(env, ["doctor", "--ide", "opencode", "--json"])
+    assert.equal(leftoverDoctor.status, 1)
+    const leftoverPayload = JSON.parse(leftoverDoctor.stdout) as {
+      ok: boolean
+      checks: Array<{ name: string; ok: boolean; detail: string }>
+    }
+    const leftoverSkillsCheck = leftoverPayload.checks.find((check) => check.name === "skills")
+    assert.equal(leftoverSkillsCheck?.ok, false)
+    assert.equal(leftoverSkillsCheck?.detail.includes("()"), false)
+    assert.match(leftoverSkillsCheck?.detail ?? "", /leftover/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
   }
 })

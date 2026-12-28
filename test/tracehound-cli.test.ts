@@ -3,7 +3,7 @@
  * of an unknown word) and SRQ-HRN-104 (the machine-readable result on stdout).
  */
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
+import { execFile } from "node:child_process"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -30,12 +30,23 @@ interface CliRun {
   readonly stderr: string
 }
 
-function run(args: readonly string[]): CliRun {
-  const result = spawnSync(process.execPath, [CLI, ...args], {
-    encoding: "utf8",
-    env: { ...process.env, CMON_LOG_DIR: logDir },
+function run(args: readonly string[], extraEnv: Record<string, string | undefined> = {}): Promise<CliRun> {
+  const env: NodeJS.ProcessEnv = { ...process.env, CMON_LOG_DIR: logDir }
+  for (const [k, v] of Object.entries(extraEnv)) {
+    if (v === undefined) delete env[k]
+    else env[k] = v
+  }
+  return new Promise((resolveRun) => {
+    execFile(process.execPath, [CLI, ...args], { encoding: "utf8", env }, (err, stdout, stderr) => {
+      const code =
+        err && typeof (err as NodeJS.ErrnoException & { code?: number | string }).code === "number"
+          ? (err as unknown as { code: number }).code
+          : err
+            ? 1
+            : 0
+      resolveRun({ code, stdout: stdout ?? "", stderr: stderr ?? "" })
+    })
   })
-  return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr }
 }
 
 describe("the folder with the archives", () => {
@@ -49,18 +60,20 @@ describe("the folder with the archives", () => {
   })
 })
 
-describe("the usage of the command line", () => {
-  it("prints the package version on --version and -V and leaves with 0", () => {
-    for (const flag of ["--version", "-V"]) {
-      const result = run([flag])
-      assert.equal(result.code, 0, `${flag} failed: ${result.stderr}`)
+describe("the usage of the command line", { concurrency: 4 }, () => {
+  it("prints the package version on --version and -V and leaves with 0", async () => {
+    const flags = ["--version", "-V"] as const
+    const results = await Promise.all(flags.map((flag) => run([flag])))
+    for (let i = 0; i < flags.length; i += 1) {
+      const result = results[i]!
+      assert.equal(result.code, 0, `${flags[i]} failed: ${result.stderr}`)
       assert.match(result.stdout.trim(), /^\d+\.\d+\.\d+/)
       assert.equal(result.stderr, "")
     }
   })
 
-  it("prints the usage on --help and leaves with 0", () => {
-    const result = run(["--help"])
+  it("prints the usage on --help and leaves with 0", async () => {
+    const result = await run(["--help"])
     assert.equal(result.code, 0)
     assert.match(result.stdout, /Usage: tracehound <command> \[options\]/)
     for (const command of ["runs", "session", "trace", "problems", "summary", "uninstall"]) {
@@ -68,32 +81,34 @@ describe("the usage of the command line", () => {
     }
   })
 
-  it("prints the usage on -h and leaves with 0", () => {
-    const result = run(["-h"])
+  it("prints the usage on -h and leaves with 0", async () => {
+    const result = await run(["-h"])
     assert.equal(result.code, 0)
     assert.match(result.stdout, /Usage: tracehound <command> \[options\]/)
   })
 
-  it("prints the usage of the command on --help and leaves with 0", () => {
-    for (const command of ["runs", "session", "trace", "problems", "summary", "uninstall"]) {
-      const result = run([command, "--help"])
+  it("prints the usage of the command on --help and leaves with 0", async () => {
+    const commands = ["runs", "session", "trace", "problems", "summary", "uninstall"] as const
+    const results = await Promise.all(commands.map((command) => run([command, "--help"])))
+    for (let i = 0; i < commands.length; i += 1) {
+      const result = results[i]!
       assert.equal(result.code, 0)
-      assert.match(result.stdout, new RegExp(`Usage: tracehound ${command}`))
+      assert.match(result.stdout, new RegExp(`Usage: tracehound ${commands[i]}`))
     }
   })
 })
 
-describe("the refusal of an unknown word", () => {
-  it("names the unknown command and lists the commands, and leaves with 2", () => {
-    const result = run(["nope"])
+describe("the refusal of an unknown word", { concurrency: 6 }, () => {
+  it("names the unknown command and lists the commands, and leaves with 2", async () => {
+    const result = await run(["nope"])
     assert.equal(result.code, 2)
     assert.match(result.stderr, /^REFUSED:/m)
     assert.match(result.stderr, /"nope"/)
     assert.match(result.stderr, /runs, session, trace, problems, summary/)
   })
 
-  it("refuses a flag that stands before the command, and does not offer it as a valid flag", () => {
-    const result = run(["--json"])
+  it("refuses a flag that stands before the command, and does not offer it as a valid flag", async () => {
+    const result = await run(["--json"])
     assert.equal(result.code, 2)
     assert.match(result.stderr, /^REFUSED:/m)
     assert.match(result.stderr, /"--json"/)
@@ -103,60 +118,60 @@ describe("the refusal of an unknown word", () => {
     assert.match(result.stderr, /Run: tracehound runs --json/)
   })
 
-  it("names the unknown flag and lists the flags, and leaves with 2", () => {
-    const result = run(["runs", "--nope"])
+  it("names the unknown flag and lists the flags, and leaves with 2", async () => {
+    const result = await run(["runs", "--nope"])
     assert.equal(result.code, 2)
     assert.match(result.stderr, /^REFUSED:/m)
     assert.match(result.stderr, /"--nope"/)
     assert.match(result.stderr, /--dir, --since, --program, --limit, --json/)
   })
 
-  it("names an unknown flag of one dash and does not take it for the id", () => {
-    const result = run(["session", "-x"])
+  it("names an unknown flag of one dash and does not take it for the id", async () => {
+    const result = await run(["session", "-x"])
     assert.equal(result.code, 2)
     assert.match(result.stderr, /^REFUSED:/m)
     assert.match(result.stderr, /"-x"/)
     assert.match(result.stderr, /--dir, --since, --program, --limit, --json/)
   })
 
-  it("names the flag that got no value, the form its value takes, and leaves with 2", () => {
-    const result = run(["runs", "--dir"])
+  it("names the flag that got no value, the form its value takes, and leaves with 2", async () => {
+    const result = await run(["runs", "--dir"])
     assert.equal(result.code, 2)
     assert.match(result.stderr, /--dir/)
     assert.match(result.stderr, /Accepted: a path to the folder with the archives/)
     assert.match(result.stderr, /Run: tracehound runs --dir <path>/)
   })
 
-  it("names the value that a flag that takes none got, and leaves with 2", () => {
-    const result = run(["runs", "--json=yes"])
+  it("names the value that a flag that takes none got, and leaves with 2", async () => {
+    const result = await run(["runs", "--json=yes"])
     assert.equal(result.code, 2)
     assert.match(result.stderr, /^REFUSED:/m)
     assert.match(result.stderr, /takes no value/)
     assert.match(result.stderr, /"yes"/)
   })
 
-  it("names the command that got no id, and leaves with 2", () => {
-    const result = run(["session"])
+  it("names the command that got no id, and leaves with 2", async () => {
+    const result = await run(["session"])
     assert.equal(result.code, 2)
     assert.match(result.stderr, /session/)
   })
 
-  it("names the limit that is not a number, and leaves with 2", () => {
-    const result = run(["runs", "--limit", "abc"])
+  it("names the limit that is not a number, and leaves with 2", async () => {
+    const result = await run(["runs", "--limit", "abc"])
     assert.equal(result.code, 2)
     assert.match(result.stderr, /"abc"/)
   })
 
-  it("names the window that is neither a timestamp nor a window, and leaves with 2", () => {
-    const result = run(["runs", "--since", "nonsense"])
+  it("names the window that is neither a timestamp nor a window, and leaves with 2", async () => {
+    const result = await run(["runs", "--since", "nonsense"])
     assert.equal(result.code, 2)
     assert.match(result.stderr, /"nonsense"/)
   })
 })
 
-describe("the result of a command", () => {
-  it("is JSON on stdout with --json, and the diagnostics stay on stderr", () => {
-    const result = run(["runs", "--dir", archives, "--json"])
+describe("the result of a command", { concurrency: 6 }, () => {
+  it("is JSON on stdout with --json, and the diagnostics stay on stderr", async () => {
+    const result = await run(["runs", "--dir", archives, "--json"])
     assert.equal(result.code, 0)
     const parsed = JSON.parse(result.stdout) as {
       command: string
@@ -172,8 +187,8 @@ describe("the result of a command", () => {
     assert.match(result.stderr, /the command line of tracehound was called/)
   })
 
-  it("answers with the summary of the archives", () => {
-    const result = run(["summary", "--dir", archives, "--json"])
+  it("answers with the summary of the archives", async () => {
+    const result = await run(["summary", "--dir", archives, "--json"])
     assert.equal(result.code, 0)
     const parsed = JSON.parse(result.stdout) as {
       command: string
@@ -186,24 +201,29 @@ describe("the result of a command", () => {
     assert.equal(parsed.totals.warnings, 2)
   })
 
-  it("answers with the lines of a trace and with the problems", () => {
-    const trace = run(["trace", "01JTRACE2", "--dir", archives, "--json"])
+  it("answers with the lines of a trace and with the problems", async () => {
+    const [trace, problems] = await Promise.all([
+      run(["trace", "01JTRACE2", "--dir", archives, "--json"]),
+      run(["problems", "--dir", archives, "--json"]),
+    ])
     assert.equal(trace.code, 0)
     assert.equal((JSON.parse(trace.stdout) as { total: number }).total, 2)
 
-    const problems = run(["problems", "--dir", archives, "--json"])
     assert.equal(problems.code, 0)
     assert.equal((JSON.parse(problems.stdout) as { total: number }).total, 3)
   })
 
-  it("answers with the lines of a session", () => {
-    const result = run(["session", "ses_one", "--dir", archives, "--json"])
+  it("answers with the lines of a session", async () => {
+    const result = await run(["session", "ses_one", "--dir", archives, "--json"])
     assert.equal(result.code, 0)
     assert.equal((JSON.parse(result.stdout) as { total: number }).total, 5)
   })
 
-  it("names the identity of the build that the archives recorded", () => {
-    const runs = run(["runs", "--dir", buildArchives, "--json"])
+  it("names the identity of the build that the archives recorded", async () => {
+    const [runs, session] = await Promise.all([
+      run(["runs", "--dir", buildArchives, "--json"]),
+      run(["session", "ses_build", "--dir", buildArchives, "--json"]),
+    ])
     assert.equal(runs.code, 0)
     const parsed = JSON.parse(runs.stdout) as { runs: { program: string; build_id: string }[] }
     assert.deepEqual(
@@ -211,14 +231,13 @@ describe("the result of a command", () => {
       ["legacy:unknown", "mytool:1111111111111111", "mytool:2222222222222222", "other:3333333333333333"],
     )
 
-    const session = run(["session", "ses_build", "--dir", buildArchives, "--json"])
     assert.equal(session.code, 0)
     const lines = JSON.parse(session.stdout) as { build_ids: string[] }
     assert.deepEqual(lines.build_ids, ["1111111111111111", "2222222222222222", "unknown"])
   })
 
-  it("keeps the result of a command on stdout and the diagnostics on stderr", () => {
-    const result = run(["runs", "--dir", archives])
+  it("keeps the result of a command on stdout and the diagnostics on stderr", async () => {
+    const result = await run(["runs", "--dir", archives])
     assert.equal(result.code, 0)
     assert.match(result.stdout, /^runs: 3 of 3/)
     assert.equal(result.stderr.includes("Usage:"), false)
@@ -226,7 +245,7 @@ describe("the result of a command", () => {
 })
 
 describe("a folder that cannot be read", () => {
-  it("fails with 1 instead of answering with fewer archives than there are", () => {
+  it("fails with 1 instead of answering with fewer archives than there are", async () => {
     // A folder the process may not read is not an empty folder: the answer would be a lie.
     const locked = mkdtempSync(join(tmpdir(), "tracehound-locked-"))
     const programDir = join(locked, "locked")
@@ -234,7 +253,7 @@ describe("a folder that cannot be read", () => {
     writeFileSync(join(programDir, "20260101_120000_000_locked.log"), "")
     chmodSync(programDir, 0o000)
     try {
-      const result = run(["runs", "--dir", locked, "--json"])
+      const result = await run(["runs", "--dir", locked, "--json"])
       assert.equal(result.code, 1)
       assert.match(result.stderr, /^ERROR:/m)
       // The refusal names the folder and the way out, so that the answer can be made whole.
@@ -250,29 +269,29 @@ describe("a folder that cannot be read", () => {
 })
 
 describe("read-only archive guarantee (SRQ-TRH-001)", () => {
-  it("creates, modifies, and deletes no files in the scanned archive folder during query commands", () => {
+  it("creates, modifies, and deletes no files in the scanned archive folder during query commands", async () => {
     const isolatedRoot = writeFixtureArchives(join(workDir, "readonly-archives"))
     const before = readdirSync(isolatedRoot, { recursive: true }).sort()
+    const emptyXdg = join(workDir, "empty-xdg-state")
 
-    for (const args of [["runs", "--json"], ["summary", "--json"], ["problems", "--json"], ["session", "ses_one", "--json"], ["trace", "01JTRACE2", "--json"]]) {
-      const result = spawnSync(process.execPath, [CLI, ...args], {
-        encoding: "utf8",
-        env: { ...process.env, CMON_LOG_DIR: isolatedRoot },
-      })
-      assert.equal(result.status, 0, `${args.join(" ")} failed: ${result.stderr}`)
+    const argSets = [
+      ["runs", "--json"],
+      ["summary", "--json"],
+      ["problems", "--json"],
+      ["session", "ses_one", "--json"],
+      ["trace", "01JTRACE2", "--json"],
+    ]
+    const [emptyRes, ...queryRuns] = await Promise.all([
+      run(["runs", "--json"], { XDG_STATE_HOME: emptyXdg, CMON_LOG_DIR: undefined }),
+      ...argSets.map((args) => run(args, { CMON_LOG_DIR: isolatedRoot })),
+    ])
+    for (let i = 0; i < argSets.length; i += 1) {
+      assert.equal(queryRuns[i]!.code, 0, `${argSets[i]!.join(" ")} failed: ${queryRuns[i]!.stderr}`)
     }
-
     const after = readdirSync(isolatedRoot, { recursive: true }).sort()
     assert.deepEqual(after, before, "query commands must not create tracehound/ logs inside the archive folder")
 
-    const emptyXdg = join(workDir, "empty-xdg-state")
-    const missingEnv: NodeJS.ProcessEnv = { ...process.env, XDG_STATE_HOME: emptyXdg }
-    delete missingEnv.CMON_LOG_DIR
-    const emptyRes = spawnSync(process.execPath, [CLI, "runs", "--json"], {
-      encoding: "utf8",
-      env: missingEnv,
-    })
-    assert.equal(emptyRes.status, 0, emptyRes.stderr)
+    assert.equal(emptyRes.code, 0, emptyRes.stderr)
     assert.equal(existsSync(join(emptyXdg, "cmon-logging")), false, "querying an absent default archive folder must not create it")
   })
 })

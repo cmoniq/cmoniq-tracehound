@@ -19,13 +19,11 @@ When a run fails or a session behaves unexpectedly, the developer and coding age
 
 ## Scope
 
-**In scope:** command-line inspection of runs, sessions, traces, problems, and summaries over text and JSONL cmon-logging archives, plus optional read-only sibling-tool lanes via installed tools' `--json` commands, plus the delivery of the skill of tracehound into the skill folders of the IDEs of the machine through `@cmoniq/cmoniq-rizzler`.
+**In scope:** command-line inspection of runs, sessions, traces, problems, and summaries over text and JSONL cmon-logging archives; optional read-only sibling-tool lanes via installed tools' `--json` commands; skill delivery through `@cmoniq/cmoniq-rizzler`; and Free Core's optional Pro extension seam delegating `diff`, `report`, and `ui` to an installed `tracehound-pro` extension without affecting Free Core when absent.
 
-**Deferred:** optional Web UI (deferred until daily CLI usage justifies it).
+**Absolute prohibition for the inspection:** while tracehound inspects the archives of a machine or asks a sibling tool for a lane, tracehound never creates, modifies, or deletes an archive file, never opens the private database or store of another tool, and never runs a command of another tool that changes state; the delivery of the skill of tracehound through the skill-installation API of `@cmoniq/cmoniq-rizzler` is not an inspection: the delivery writes the compiled skill files of tracehound into the skill folder of each agentic IDE to which rizzstructions does not deliver the skills of tracehound and writes the rizzplay of tracehound into the rizzplay store of the machine, and the delivery opens no private database of another tool.
 
-**Absolute prohibition for the inspection:** while tracehound inspects the archives of a machine or asks a sibling tool for a lane, tracehound never creates, modifies, or deletes an archive file, never opens the private database or store of another tool, and never runs a command of another tool that changes state; the delivery of the skill of tracehound through the skill-installation API of `@cmoniq/cmoniq-rizzler` is not an inspection: the delivery writes the skill file of tracehound into the skill folders of the IDEs of the machine and the rizzplay of tracehound into the rizzplay store of the machine, and the delivery opens no private database of another tool.
-
-**Not in scope:** writing or rotating log archives (`cmon-logging`); maintaining a database of its own.
+**Not in scope:** writing or rotating log archives (`cmon-logging`); maintaining a database of its own; Pro failure diffing, shareable reports, and Web UI implementation (owned by `tracehound-pro`).
 
 ## Assumptions
 

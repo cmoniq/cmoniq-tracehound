@@ -10,6 +10,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { after, describe, it } from "node:test"
+import { runCli } from "../src/cli.js"
 import { TELEMETRY_SECRETS, writeTelemetryArchives } from "./fixture/archives.js"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -34,17 +35,36 @@ interface CliRun {
  */
 type Doors = "none" | "network" | "redactor"
 
-function run(args: readonly string[], doors: Doors = "none"): CliRun {
+async function run(args: readonly string[], doors: Doors = "none"): Promise<CliRun> {
   const env: NodeJS.ProcessEnv = { ...process.env, CMON_LOG_DIR: join(workDir, "logs") }
   if (doors !== "none") {
     env["TRACEHOUND_TEST_DOORS"] = doors
     env["NODE_OPTIONS"] = `--import ${resolve(HERE, "fixture", "offline.js")}`
+    const result = spawnSync(process.execPath, [CLI, ...args], {
+      encoding: "utf8",
+      env,
+    })
+    return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr }
   }
-  const result = spawnSync(process.execPath, [CLI, ...args], {
-    encoding: "utf8",
-    env,
-  })
-  return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr }
+  const origOut = process.stdout.write.bind(process.stdout)
+  const origErr = process.stderr.write.bind(process.stderr)
+  let stdout = ""
+  let stderr = ""
+  process.stdout.write = ((chunk: string | Uint8Array): boolean => {
+    stdout += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8")
+    return true
+  }) as typeof process.stdout.write
+  process.stderr.write = ((chunk: string | Uint8Array): boolean => {
+    stderr += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8")
+    return true
+  }) as typeof process.stderr.write
+  try {
+    const code = await runCli(args, env)
+    return { code, stdout, stderr }
+  } finally {
+    process.stdout.write = origOut
+    process.stderr.write = origErr
+  }
 }
 
 interface Export {
@@ -75,8 +95,8 @@ function sha256(value: string): string {
 }
 
 describe("the anonymized export", () => {
-  it("carries the counts, the timings, the deltas, the cache and the cuts", () => {
-    const result = run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"])
+  it("carries the counts, the timings, the deltas, the cache and the cuts", async () => {
+    const result = await run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"])
     assert.equal(result.code, 0)
 
     const parsed = JSON.parse(result.stdout) as Export
@@ -121,8 +141,8 @@ describe("the anonymized export", () => {
     )
   })
 
-  it("names the sessions and the traces by the hash of their id", () => {
-    const result = run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"])
+  it("names the sessions and the traces by the hash of their id", async () => {
+    const result = await run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"])
     assert.equal(result.code, 0)
 
     const parsed = JSON.parse(result.stdout) as Export
@@ -135,8 +155,8 @@ describe("the anonymized export", () => {
     assert.equal(result.stdout.includes("01JTRACETELE"), false)
   })
 
-  it("carries no code, no path, no prompt and no hostname", () => {
-    const result = run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"])
+  it("carries no code, no path, no prompt and no hostname", async () => {
+    const result = await run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"])
     assert.equal(result.code, 0)
 
     for (const secret of TELEMETRY_SECRETS) {
@@ -147,7 +167,7 @@ describe("the anonymized export", () => {
     assert.equal(result.stdout.includes('"dir"'), false)
   })
 
-  it("goes through the redactor of the family", () => {
+  it("goes through the redactor of the family", async () => {
     const redactedRoot = join(workDir, "redacted")
     mkdirSync(join(redactedRoot, "dev@example.com"), { recursive: true })
     writeFileSync(
@@ -167,29 +187,29 @@ describe("the anonymized export", () => {
       "utf8",
     )
 
-    const result = run(["export-diagnostics", "--anonymized", "--dir", redactedRoot, "--json"])
+    const result = await run(["export-diagnostics", "--anonymized", "--dir", redactedRoot, "--json"])
     assert.equal(result.code, 0)
     // The redactor of the family catches the name of the program, the allowlist lets it through.
     assert.match(result.stdout, /\[REDACTED\]/)
     assert.equal(result.stdout.includes("dev@example.com"), false)
   })
 
-  it("refuses the export without the flag that makes it anonymized", () => {
-    const result = run(["export-diagnostics", "--dir", archives, "--json"])
+  it("refuses the export without the flag that makes it anonymized", async () => {
+    const result = await run(["export-diagnostics", "--dir", archives, "--json"])
     assert.equal(result.code, 2)
     assert.match(result.stderr, /^REFUSED:/m)
     assert.match(result.stderr, /--anonymized/)
   })
 
-  it("refuses the flag of the export on a command that has no export", () => {
-    const result = run(["summary", "--dir", archives, "--anonymized"])
+  it("refuses the flag of the export on a command that has no export", async () => {
+    const result = await run(["summary", "--dir", archives, "--anonymized"])
     assert.equal(result.code, 2)
     assert.match(result.stderr, /^REFUSED:/m)
     assert.match(result.stderr, /"--anonymized"/)
   })
 
-  it("filters the export by the window of --since", () => {
-    const result = run([
+  it("filters the export by the window of --since", async () => {
+    const result = await run([
       "export-diagnostics",
       "--anonymized",
       "--dir",
@@ -211,8 +231,8 @@ describe("the anonymized export", () => {
     assert.equal(parsed.timings.measured, 2)
   })
 
-  it("writes the export as JSON on stdout and exits with 0 while every network door is closed", () => {
-    const result = run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"], "network")
+  it("writes the export as JSON on stdout and exits with 0 while every network door is closed", async () => {
+    const result = await run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"], "network")
     assert.equal(result.code, 0)
 
     // The doors of the network are closed for the whole run: a call that slipped into the export
@@ -224,8 +244,41 @@ describe("the anonymized export", () => {
     assert.equal(parsed.counts.lines, 3)
   })
 
-  it("writes no export and reports the failure when the redactor of the family fails", () => {
-    const result = run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"], "redactor")
+  it("skips CLI telemetry dispatch during export-diagnostics even when telemetry is opted in (SRQ-TRH-005)", () => {
+    const configHome = join(workDir, "optin-config")
+    const stateHome = join(workDir, "optin-state")
+    mkdirSync(join(configHome, "cmoniq"), { recursive: true })
+    mkdirSync(join(stateHome, "cmoniq"), { recursive: true })
+    writeFileSync(
+      join(configHome, "cmoniq", "telemetry.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        installId: "inst-test-export",
+        dailyPulse: true,
+        checkIns: true,
+      }),
+      "utf8",
+    )
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      XDG_CONFIG_HOME: configHome,
+      XDG_STATE_HOME: stateHome,
+      CMON_LOG_DIR: join(workDir, "logs"),
+      TRACEHOUND_TEST_DOORS: "network",
+      NODE_OPTIONS: `--import ${resolve(HERE, "fixture", "offline.js")}`,
+    }
+    const result = spawnSync(
+      process.execPath,
+      [CLI, "export-diagnostics", "--anonymized", "--dir", archives, "--json"],
+      { encoding: "utf8", env },
+    )
+    assert.equal(result.status, 0, result.stderr)
+    const parsed = JSON.parse(result.stdout) as Export
+    assert.equal(parsed.command, "export-diagnostics")
+  })
+
+  it("writes no export and reports the failure when the redactor of the family fails", async () => {
+    const result = await run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"], "redactor")
     assert.notEqual(result.code, 0)
     assert.equal(result.stdout.trim(), "")
     assert.match(result.stderr, /^ERROR:/m)

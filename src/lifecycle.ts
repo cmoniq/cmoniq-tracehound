@@ -13,13 +13,13 @@ import {
   type TelemetryDoctorStatus,
 } from "@cmoniq/cmoniq-config"
 import type { AgenticIde } from "@cmoniq/cmoniq-ide-adapter"
-import type { SkillInstallReport } from "@cmoniq/cmoniq-rizzler"
 import {
   checkTracehoundSkills,
   deckFolder,
   installTracehoundSkills,
   tracehoundPushFunction,
   type SkillCommandInput,
+  type TracehoundSkillInstallReport,
 } from "./skills.js"
 import { readTracehoundTelemetryStatus } from "./telemetry.js"
 
@@ -38,7 +38,7 @@ export interface TracehoundInitReport {
   readonly tool: typeof TOOL_NAME
   readonly applied: boolean
   readonly registryPath: string
-  readonly skills: SkillInstallReport
+  readonly skills: TracehoundSkillInstallReport
 }
 
 /** Structured result of `tracehound update`. */
@@ -48,7 +48,7 @@ export interface TracehoundUpdateReport {
   readonly tool: typeof TOOL_NAME
   readonly registryPath: string
   readonly dryRun: boolean
-  readonly skills: SkillInstallReport
+  readonly skills: TracehoundSkillInstallReport
 }
 
 /** One diagnostic check reported by `tracehound doctor`. */
@@ -198,6 +198,11 @@ export function doctorTracehound(input: {
         report.missing.length > 0 ? `${report.missing.length} missing` : "",
         report.outdated.length > 0 ? `${report.outdated.length} outdated` : "",
         report.stale.length > 0 ? `${report.stale.length} stale` : "",
+        report.leftOver.length > 0 ? `${report.leftOver.length} leftover` : "",
+        report.rizzplays.length > 0
+          ? `${report.rizzplays.length} rizzplay (${report.rizzplays.map((drift) => `${drift.state}: ${drift.path}`).join(", ")})`
+          : "",
+        report.recordedMissing.length > 0 ? `${report.recordedMissing.length} recorded missing` : "",
       ].filter(Boolean)
       checks.push({
         name: "skills",

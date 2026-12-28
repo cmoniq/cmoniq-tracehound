@@ -22,11 +22,11 @@ Do not use it to change anything: `tracehound` never writes into an archive.
 ## The commands
 
 ```bash
-tracehound runs [--limit <n>] [--program <p>] [--since <iso|24h>] [--dir <path>] [--json]
+tracehound runs [--limit <n>] [--program <p>] [--since <iso|24h>] [--hide-old-builds] [--dir <path>] [--json]
 tracehound session <id> [--dir <path>] [--siblings] [--json]
 tracehound trace <id> [--dir <path>] [--siblings] [--json]
-tracehound problems [--since <window>] [--program <p>] [--dir <path>] [--json]
-tracehound summary [--since <window>] [--dir <path>] [--json]
+tracehound problems [--since <window>] [--program <p>] [--category <failure|refusal|chatter>] [--hide-old-builds] [--dir <path>] [--json]
+tracehound summary [--since <window>] [--program <p>] [--hide-old-builds] [--dir <path>] [--json]
 tracehound export-diagnostics --anonymized [--since <window>] [--dir <path>] [--json]
 ```
 
@@ -36,6 +36,8 @@ tracehound export-diagnostics --anonymized [--since <window>] [--dir <path>] [--
 | `--since <window>` | Only what happened since the window: an ISO timestamp (`2026-12-12T00:00:00Z`) or a length of time (`30m`, `24h`, `7d`) |
 | `--program <name>` | Only the runs or the lines of that program |
 | `--limit <n>` | The most entries in the result (default: 50) |
+| `--category <cat>` | Only problem lines in that category: `failure`, `refusal`, or `chatter` (`problems` only) |
+| `--hide-old-builds` | Exclude entries from superseded older builds while keeping `current` and `unknown` (`problems`, `summary`, `runs` only) |
 | `--siblings` | Add the lanes of the sibling tools that are installed (`session` and `trace` only) |
 | `--anonymized` | The export carries no code, no path, no prompt and no secret (`export-diagnostics` only) |
 | `--json` | The result as JSON on stdout |
@@ -49,13 +51,13 @@ answer, so the answer would be a lie.
 
 ## The way an agent works with it
 
-1. **Start with the summary.** It names the programs, the runs and the levels in one call:
+1. **Start with the summary.** It names the programs, the runs, the problem categories (`failure`, `refusal`, `chatter`), and build freshness (`current`, `superseded`, `unknown`) in one call:
    ```bash
-   tracehound summary --since 24h --json
+   tracehound summary --since 24h --hide-old-builds --json
    ```
-2. **Find the run that failed.** The problems are the WARN and ERROR lines, the newest first:
+2. **Find the active failure.** Filter out expected guard refusals, operational chatter, and superseded older builds:
    ```bash
-   tracehound problems --since 24h --json
+   tracehound problems --since 24h --category failure --hide-old-builds --json
    ```
 3. **Read the story of one run.** The trace id of a problem line is the way into the run:
    ```bash

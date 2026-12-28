@@ -21,7 +21,21 @@ import {
 import { collectProblemEventCounts, redactText, type Logger } from "@cmoniq/cmoniq-logging"
 
 const TOOL_NAME = "tracehound"
-const SKIP_CLI_TELEMETRY = new Set(["telemetry", "feedback", "uninstall", "help", "--help", "-h", "version", "--version", "-V"])
+// Anonymized exports and shareable reports must never make any network call (SRQ-TRH-005, SRQ-TRH-011),
+// so CLI telemetry finalization skips them even when dailyPulse is enabled.
+const SKIP_CLI_TELEMETRY = new Set([
+  "telemetry",
+  "feedback",
+  "uninstall",
+  "export-diagnostics",
+  "report",
+  "help",
+  "--help",
+  "-h",
+  "version",
+  "--version",
+  "-V",
+])
 
 function readTracehoundVersion(): string {
   try {

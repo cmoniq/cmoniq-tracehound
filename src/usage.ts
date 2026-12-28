@@ -54,11 +54,11 @@ const ARCHIVE_FLAGS = ["--dir", "--since", "--program", "--limit"] as const
  * flag is: the level of the command line knows its own words and nothing else (SRQ-HRN-093).
  */
 export const COMMAND_FLAGS: Readonly<Record<CommandName, readonly string[]>> = {
-  runs: [],
+  runs: ["--hide-old-builds"],
   session: ["--siblings"],
   trace: ["--siblings"],
-  problems: [],
-  summary: [],
+  problems: ["--category", "--hide-old-builds"],
+  summary: ["--hide-old-builds"],
   "export-diagnostics": ["--anonymized"],
   init: ["--ide", "--yes", "--dry-run"],
   update: ["--ide", "--dry-run"],
@@ -75,6 +75,8 @@ export const COMMAND_FLAGS: Readonly<Record<CommandName, readonly string[]>> = {
 export const FLAGS = [
   ...ARCHIVE_FLAGS,
   ...COMMON_FLAGS,
+  "--category",
+  "--hide-old-builds",
   "--siblings",
   "--anonymized",
   "--ide",
@@ -82,7 +84,6 @@ export const FLAGS = [
   "--purge",
   "--dry-run",
   "--rating",
-  "--category",
   "--summary",
   "--origin",
   "--send",
@@ -121,6 +122,7 @@ const FLAG_LABELS: Readonly<Record<string, string>> = {
   "--since": "--since <window>",
   "--program": "--program <name>",
   "--limit": "--limit <n>",
+  "--hide-old-builds": "--hide-old-builds",
   "--siblings": "--siblings",
   "--anonymized": "--anonymized",
   "--ide": "--ide <ide>",
@@ -142,6 +144,7 @@ const FLAG_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "--since": "Only what happened since the window (an ISO timestamp or 30m, 24h, 7d)",
   "--program": "Only the runs or the lines of that program",
   "--limit": "The most entries in the result (default: 50)",
+  "--hide-old-builds": "Exclude entries from superseded older builds (keeps current and unknown)",
   "--siblings": "Add the lanes of the sibling tools that are installed (session and trace)",
   "--anonymized": "The export carries no code, no path, no prompt and no secret",
   "--ide": `The IDE the skill is written into (${AGENTIC_IDES.join(", ")})`,
@@ -149,7 +152,7 @@ const FLAG_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "--purge": "Purge the tool-owned configuration on uninstall; tracehound keeps none of its own, so the shared archives stay untouched",
   "--dry-run": "Write nothing and say what would happen",
   "--rating": "Optional 1-5 satisfaction rating for feedback",
-  "--category": "Feedback category (praise, false_refusal, deadlock, install_stall, cli_error, docs_gap, feature_request, uninstall, other)",
+  "--category": "Only problem lines in category (failure, refusal, chatter) for problems; or feedback category for feedback",
   "--summary": "Short feedback summary (auto-redacted before preview or send)",
   "--origin": "Feedback origin (human or agent_assisted)",
   "--send": "Send feedback instead of previewing dry-run output",
@@ -170,7 +173,7 @@ const FLAG_VALUES: Readonly<Record<string, string>> = {
   "--limit": "a number of entries above zero",
   "--ide": "the name of an IDE (opencode, claude-code, antigravity, codex)",
   "--rating": "an integer from 1 to 5",
-  "--category": "a feedback category name",
+  "--category": "failure, refusal, or chatter",
   "--summary": "a short summary string",
   "--origin": "human or agent_assisted",
 }
@@ -181,15 +184,22 @@ export function flagLabel(flag: string): string {
 }
 
 /** What the value of a flag is; undefined when the flag takes no value. */
-export function acceptedValueOf(flag: string): string | undefined {
+export function acceptedValueOf(flag: string, command?: CommandName): string | undefined {
+  if (flag === "--category" && command === "feedback") return "a feedback category name"
   return FLAG_VALUES[flag]
 }
 
 /** The help of the flags of a level, one line each, the texts lined up. */
-export function flagHelp(flags: readonly string[]): string[] {
+export function flagHelp(flags: readonly string[], command?: CommandName): string[] {
   return flags.map((flag) => {
     const label = flagLabel(flag)
-    return `  ${label.padEnd(17)}${FLAG_DESCRIPTIONS[flag] ?? ""}`
+    const description =
+      flag === "--category" && command === "problems"
+        ? "Only problem lines in that category (failure, refusal, chatter)"
+        : flag === "--category" && command === "feedback"
+          ? "Feedback category (praise, false_refusal, deadlock, install_stall, cli_error, docs_gap, feature_request, uninstall, other)"
+          : (FLAG_DESCRIPTIONS[flag] ?? "")
+    return `  ${label.padEnd(18)}${description}`
   })
 }
 
@@ -201,14 +211,25 @@ const EXIT_CODES = [
 ].join("\n")
 
 /** The usage of the tool, printed when the command line asks for it. */
-export function rootUsage(): string {
+export function rootUsage(
+  extraCommands?: readonly { readonly name: string; readonly summary: string }[],
+): string {
   const commands = COMMANDS.map((name) => `  ${name.padEnd(20)}${COMMAND_HELP[name]}`).join("\n")
+  const proSection =
+    extraCommands && extraCommands.length > 0
+      ? [
+          "",
+          "Pro commands:",
+          ...extraCommands.map((entry) => `  ${entry.name.padEnd(20)}${entry.summary}`),
+        ]
+      : []
   return [
     "Usage: tracehound <command> [options]",
     "       tracehound --version | -V",
     "",
     "Commands:",
     commands,
+    ...proSection,
     "",
     "Options:",
     ...flagHelp(FLAGS),
@@ -226,7 +247,7 @@ export function commandUsage(command: CommandName): string {
     COMMAND_HELP[command],
     "",
     "Options:",
-    ...flagHelp(flagsOf(command)),
+    ...flagHelp(flagsOf(command), command),
     "",
     EXIT_CODES,
   ].join("\n")

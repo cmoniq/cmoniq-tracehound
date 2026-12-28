@@ -4,12 +4,13 @@
  * opened.
  */
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
+import { execFile } from "node:child_process"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { after, describe, it } from "node:test"
+import { composeSiblingLanes, LANE_TIMEOUT_MS } from "../src/siblings.js"
 import { writeFixtureArchives } from "./fixture/archives.js"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -17,8 +18,6 @@ const CLI = resolve(HERE, "..", "src", "cli.js")
 
 const workDir = mkdtempSync(join(tmpdir(), "tracehound-siblings-"))
 const archives = writeFixtureArchives(join(workDir, "archives"))
-const binDir = join(workDir, "bin")
-const registry = join(workDir, "cmoniq-tools.json")
 // The log of the tool goes into the work folder of the test: the state folder of the machine
 // is never written to, whatever the machine the test runs on.
 const logDir = join(workDir, "logs")
@@ -41,90 +40,80 @@ interface Lane {
   readonly data: unknown
 }
 
-/** Writes a tool that answers with JSON, the way the tools of the family answer. */
-function writeStub(tool: string): void {
+let caseCounter = 0
+
+/** Isolated bin + registry fixture so sibling tests can execute concurrently without races. */
+function makeCaseFixture() {
+  const dir = join(workDir, `case-${++caseCounter}`)
+  const binDir = join(dir, "bin")
+  const registry = join(dir, "cmoniq-tools.json")
   mkdirSync(binDir, { recursive: true })
-  const path = join(binDir, tool)
-  writeFileSync(path, `#!/bin/sh\nprintf '{"tool":"${tool}","args":"%s"}\\n' "$*"\n`, "utf8")
-  chmodSync(path, 0o755)
-}
-
-/** Writes a tool that gives no answer. */
-function writeFailingStub(tool: string): void {
-  mkdirSync(binDir, { recursive: true })
-  const path = join(binDir, tool)
-  writeFileSync(path, "#!/bin/sh\necho 'the tool failed' >&2\nexit 3\n", "utf8")
-  chmodSync(path, 0o755)
-}
-
-/** Writes a tool that answers with text instead of with JSON. */
-function writeTextStub(tool: string): void {
-  mkdirSync(binDir, { recursive: true })
-  const path = join(binDir, tool)
-  writeFileSync(path, "#!/bin/sh\necho 'the tool answered with words'\n", "utf8")
-  chmodSync(path, 0o755)
-}
-
-/** Writes a tool that never answers: the lane gives up on it after the timeout. */
-function writeHangingStub(tool: string): void {
-  mkdirSync(binDir, { recursive: true })
-  const path = join(binDir, tool)
-  // The PATH of the test holds the stubs alone, so the sleep is named with its own path.
-  writeFileSync(path, "#!/bin/sh\nexec /bin/sleep 30\n", "utf8")
-  chmodSync(path, 0o755)
-}
-
-/** Writes a tool that leaves a mark when it is asked, so a test can see that it was not. */
-function writeMarkingStub(tool: string, mark: string): void {
-  mkdirSync(binDir, { recursive: true })
-  const path = join(binDir, tool)
-  writeFileSync(path, `#!/bin/sh\nprintf 'asked' > "${mark}"\nprintf '{"tool":"${tool}"}\\n'\n`, "utf8")
-  chmodSync(path, 0o755)
-}
-
-/** Takes a tool off the machine. */
-function removeStub(tool: string): void {
-  rmSync(join(binDir, tool), { force: true })
-}
-
-/** Writes the registry of the machine, with the tools it names. */
-function writeRegistry(tools: readonly string[]): void {
-  const entries: Record<string, unknown> = {}
-  for (const tool of tools) entries[tool] = { package: `@cmoniq/cmoniq-${tool}` }
-  writeFileSync(registry, JSON.stringify({ version: 1, tools: entries }, null, 2), "utf8")
-}
-
-/**
- * Runs the command line with the stub tools as the only tools of the machine.
- *
- * The PATH holds the folder of the stubs and nothing else, so a tool of the real machine is
- * never asked and the test never touches the store of another tool.
- */
-function run(args: readonly string[]): CliRun {
-  const result = spawnSync(process.execPath, [CLI, ...args], {
-    encoding: "utf8",
-    env: {
+  const writeExecutable = (tool: string, body: string): void => {
+    const path = join(binDir, tool)
+    writeFileSync(path, body, "utf8")
+    chmodSync(path, 0o755)
+  }
+  return {
+    dir,
+    binDir,
+    registry,
+    writeStub: (tool: string) => writeExecutable(tool, `#!/bin/sh\nprintf '{"tool":"${tool}","args":"%s"}\\n' "$*"\n`),
+    writeFailingStub: (tool: string) => writeExecutable(tool, "#!/bin/sh\necho 'the tool failed' >&2\nexit 3\n"),
+    writeTextStub: (tool: string) => writeExecutable(tool, "#!/bin/sh\necho 'the tool answered with words'\n"),
+    writeHangingStub: (tool: string) => writeExecutable(tool, "#!/bin/sh\nexec /bin/sleep 30\n"),
+    writeMarkingStub: (tool: string, mark: string) =>
+      writeExecutable(tool, `#!/bin/sh\nprintf 'asked' > "${mark}"\nprintf '{"tool":"${tool}"}\\n'\n`),
+    writeRegistry: (tools: readonly string[]) => {
+      const entries: Record<string, unknown> = {}
+      for (const tool of tools) entries[tool] = { package: `@cmoniq/cmoniq-${tool}` }
+      writeFileSync(registry, JSON.stringify({ version: 1, tools: entries }, null, 2), "utf8")
+    },
+    env: (): NodeJS.ProcessEnv => ({
       ...process.env,
       PATH: binDir,
       CMONIQ_TOOLS_FILE: registry,
       CMON_LOG_DIR: logDir,
-    },
-  })
-  return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr }
+    }),
+    run: (args: readonly string[]): Promise<CliRun> =>
+      new Promise((resolveRun) => {
+        execFile(
+          process.execPath,
+          [CLI, ...args],
+          {
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              PATH: binDir,
+              CMONIQ_TOOLS_FILE: registry,
+              CMON_LOG_DIR: logDir,
+            },
+          },
+          (err, stdout, stderr) => {
+            const code = err && typeof (err as NodeJS.ErrnoException & { code?: number | string }).code === "number"
+              ? ((err as unknown as { code: number }).code)
+              : err
+                ? 1
+                : 0
+            resolveRun({ code, stdout: stdout ?? "", stderr: stderr ?? "" })
+          },
+        )
+      }),
+  }
 }
 
 function lanesOf(result: CliRun): Lane[] {
   return (JSON.parse(result.stdout) as { lanes?: Lane[] }).lanes ?? []
 }
 
-describe("the lanes of the sibling tools", () => {
-  it("asks the tools of the registry and skips the tools the registry does not name", () => {
-    writeStub("rattorney")
-    writeStub("reqcoon")
-    writeStub("quotapus")
-    writeRegistry(["rattorney", "reqcoon"])
+describe("the lanes of the sibling tools", { concurrency: 4 }, () => {
+  it("asks the tools of the registry and skips the tools the registry does not name", async () => {
+    const fx = makeCaseFixture()
+    fx.writeStub("rattorney")
+    fx.writeStub("reqcoon")
+    fx.writeStub("quotapus")
+    fx.writeRegistry(["rattorney", "reqcoon"])
 
-    const result = run(["session", "ses_one", "--dir", archives, "--siblings", "--json"])
+    const result = await fx.run(["session", "ses_one", "--dir", archives, "--siblings", "--json"])
     assert.equal(result.code, 0)
 
     const lanes = lanesOf(result)
@@ -132,8 +121,6 @@ describe("the lanes of the sibling tools", () => {
 
     const rattorney = lanes.find((lane) => lane.tool === "rattorney")
     assert.equal(rattorney?.status, "ok")
-    // The lane asks the tool with its own read-only JSON command, and the id of the session
-    // reaches it.
     assert.deepEqual(rattorney?.data, {
       tool: "rattorney",
       args: "request status --session ses_one",
@@ -152,13 +139,13 @@ describe("the lanes of the sibling tools", () => {
     assert.equal(quotapus?.status, "skipped")
   })
 
-  it("skips the tool of the registry that is not installed on the machine", () => {
-    writeStub("rattorney")
+  it("skips the tool of the registry that is not installed on the machine", async () => {
+    const fx = makeCaseFixture()
+    fx.writeStub("rattorney")
     // The registry names a tool that no stub stands for: the tool is not installed.
-    removeStub("squirrelevant")
-    writeRegistry(["rattorney", "squirrelevant"])
+    fx.writeRegistry(["rattorney", "squirrelevant"])
 
-    const result = run(["session", "ses_one", "--dir", archives, "--siblings", "--json"])
+    const result = await fx.run(["session", "ses_one", "--dir", archives, "--siblings", "--json"])
     assert.equal(result.code, 0)
 
     const squirrelevant = lanesOf(result).find((lane) => lane.tool === "squirrelevant")
@@ -166,12 +153,13 @@ describe("the lanes of the sibling tools", () => {
     assert.match(squirrelevant?.reason ?? "", /the tool is not installed on this machine/)
   })
 
-  it("reports the tool that gives no answer instead of hiding it", () => {
-    writeStub("rattorney")
-    writeFailingStub("squirrelevant")
-    writeRegistry(["rattorney", "squirrelevant"])
+  it("reports the tool that gives no answer instead of hiding it", async () => {
+    const fx = makeCaseFixture()
+    fx.writeStub("rattorney")
+    fx.writeFailingStub("squirrelevant")
+    fx.writeRegistry(["rattorney", "squirrelevant"])
 
-    const result = run(["session", "ses_one", "--dir", archives, "--siblings", "--json"])
+    const result = await fx.run(["session", "ses_one", "--dir", archives, "--siblings", "--json"])
     assert.equal(result.code, 0)
 
     const squirrelevant = lanesOf(result).find((lane) => lane.tool === "squirrelevant")
@@ -180,12 +168,13 @@ describe("the lanes of the sibling tools", () => {
     assert.equal(squirrelevant?.data, null)
   })
 
-  it("reports the tool that answers with something else than JSON as failed", () => {
-    writeStub("rattorney")
-    writeTextStub("squirrelevant")
-    writeRegistry(["rattorney", "squirrelevant"])
+  it("reports the tool that answers with something else than JSON as failed", async () => {
+    const fx = makeCaseFixture()
+    fx.writeStub("rattorney")
+    fx.writeTextStub("squirrelevant")
+    fx.writeRegistry(["rattorney", "squirrelevant"])
 
-    const result = run(["session", "ses_one", "--dir", archives, "--siblings", "--json"])
+    const result = await fx.run(["session", "ses_one", "--dir", archives, "--siblings", "--json"])
     assert.equal(result.code, 0)
 
     const squirrelevant = lanesOf(result).find((lane) => lane.tool === "squirrelevant")
@@ -195,31 +184,38 @@ describe("the lanes of the sibling tools", () => {
   })
 
   it("gives up on the tool that does not answer within the timeout", () => {
-    writeStub("rattorney")
-    writeHangingStub("squirrelevant")
-    writeRegistry(["rattorney", "squirrelevant"])
+    const fx = makeCaseFixture()
+    fx.writeStub("rattorney")
+    fx.writeHangingStub("squirrelevant")
+    fx.writeRegistry(["rattorney", "squirrelevant"])
 
-    const result = run(["session", "ses_one", "--dir", archives, "--siblings", "--json"])
-    assert.equal(result.code, 0)
+    assert.equal(LANE_TIMEOUT_MS, 5000)
+    const lanes = composeSiblingLanes({
+      command: "session",
+      id: "ses_one",
+      env: fx.env(),
+      timeoutMs: 150,
+    })
 
-    const squirrelevant = lanesOf(result).find((lane) => lane.tool === "squirrelevant")
+    const squirrelevant = lanes.find((lane) => lane.tool === "squirrelevant")
     assert.equal(squirrelevant?.status, "failed")
     assert.match(squirrelevant?.reason ?? "", /ETIMEDOUT/)
     assert.equal(squirrelevant?.data, null)
   })
 
-  it("asks the tool of the session for a session and never for a trace", () => {
+  it("asks the tool of the session for a session and never for a trace", async () => {
+    const fx = makeCaseFixture()
     // The stub leaves a mark when it is asked, so the test sees a tool that was never called.
-    const mark = join(workDir, "attorney-was-asked")
-    writeMarkingStub("rattorney", mark)
-    writeRegistry(["rattorney"])
+    const mark = join(fx.dir, "attorney-was-asked")
+    fx.writeMarkingStub("rattorney", mark)
+    fx.writeRegistry(["rattorney"])
 
-    const session = run(["session", "ses_one", "--dir", archives, "--siblings", "--json"])
+    const session = await fx.run(["session", "ses_one", "--dir", archives, "--siblings", "--json"])
     assert.equal(session.code, 0)
     assert.equal(existsSync(mark), true, "the tool answered the lane of the session")
 
     rmSync(mark, { force: true })
-    const trace = run(["trace", "01JTRACE1", "--dir", archives, "--siblings", "--json"])
+    const trace = await fx.run(["trace", "01JTRACE1", "--dir", archives, "--siblings", "--json"])
     assert.equal(trace.code, 0)
 
     const rattorney = lanesOf(trace).find((lane) => lane.tool === "rattorney")
@@ -228,17 +224,19 @@ describe("the lanes of the sibling tools", () => {
     assert.equal(existsSync(mark), false, "the tool of the session was not asked for a trace")
   })
 
-  it("asks no lane at all when the command line did not ask for them", () => {
-    writeStub("rattorney")
-    writeRegistry(["rattorney"])
+  it("asks no lane at all when the command line did not ask for them", async () => {
+    const fx = makeCaseFixture()
+    fx.writeStub("rattorney")
+    fx.writeRegistry(["rattorney"])
 
-    const result = run(["session", "ses_one", "--dir", archives, "--json"])
+    const result = await fx.run(["session", "ses_one", "--dir", archives, "--json"])
     assert.equal(result.code, 0)
     assert.equal(lanesOf(result).length, 0)
   })
 
-  it("refuses the flag of the lanes on a command that has no lanes", () => {
-    const result = run(["runs", "--dir", archives, "--siblings"])
+  it("refuses the flag of the lanes on a command that has no lanes", async () => {
+    const fx = makeCaseFixture()
+    const result = await fx.run(["runs", "--dir", archives, "--siblings"])
     assert.equal(result.code, 2)
     assert.match(result.stderr, /^REFUSED: tracehound runs does not know the flag "--siblings"\.$/m)
   })

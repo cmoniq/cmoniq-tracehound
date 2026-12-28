@@ -8,13 +8,22 @@ import {
   compileRizzplay,
   compileStandaloneSkills,
   loadRizzdeck,
+  readStoredRizzplay,
   resolveRizzdeckContext,
+  rizzplayPath,
   runRizzler,
   validateRizzdeck,
   type RizzlerIo,
 } from "@cmoniq/cmoniq-rizzler"
-import { idePluginSlot, resolveInterfaceModulePath } from "@cmoniq/cmoniq-ide-adapter"
-import { checkTracehoundSkills, installTracehoundSkills, removeTracehoundSkills } from "../src/skills.js"
+import { cmoniqToolsPath, readCmoniqToolsRegistry } from "@cmoniq/cmoniq-config"
+import { idePluginSlot, isolatedIdeEnv, resolveInterfaceModulePath, skillAreaDir } from "@cmoniq/cmoniq-ide-adapter"
+import {
+  checkTracehoundSkills,
+  installTracehoundSkills,
+  removeTracehoundSkills,
+  renderSkillCheck,
+  renderSkillInstall,
+} from "../src/skills.js"
 
 /** The root of the package: the test lives in `dist/test`, the package holds the deck. */
 const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..")
@@ -66,7 +75,11 @@ test("the deck of tracehound names the rizzplay forms, the priority and the trig
   assert.equal(rizzplay.always, false)
   assert.equal(rizzplay.forms.brief.length > 0, true)
   assert.equal(rizzplay.forms.nudge.length > 0, true)
-  assert.deepEqual(rizzplay.triggers, [{ tools: ["tracehound"] }, { promptMatches: "tracehound|cmon-logging" }])
+  assert.deepEqual(rizzplay.triggers, [
+    { promptMatches: "tracehound|cmon-logging" },
+    { pathContains: ["cmon-logging"] },
+    { commandMatches: "\\b(?:cat|tail|head|less|sed|awk)\\b[^|;&]*cmon-logging" },
+  ])
 })
 
 test("the compiled skill of the tool is the file the deck compiles", () => {
@@ -214,20 +227,18 @@ test("a dry run of the installation writes nothing", () => {
   }
 })
 
-test("the skills of tracehound stay out of an IDE that rizzstructions serves", () => {
-  const home = mkdtempSync(join(tmpdir(), "tracehound-skills-"))
+test("the skills of tracehound stay out of an IDE that rizzstructions serves and use the rizzplay store", () => {
+  const root = mkdtempSync(join(tmpdir(), "tracehound-skills-"))
   try {
-    const env: NodeJS.ProcessEnv = {
-      HOME: home,
-      XDG_CONFIG_HOME: join(home, ".config"),
-      CMONIQ_TOOLS_FILE: join(home, ".config", "cmoniq", "cmoniq-tools.json"),
-    }
-    const skillFile = join(home, ".config", "opencode", "skills", "use-tracehound", "SKILL.md")
+    const env: NodeJS.ProcessEnv = isolatedIdeEnv(root)
+    const registryPath = cmoniqToolsPath(env)
+    const skillFile = join(skillAreaDir("opencode", env), "use-tracehound", "SKILL.md")
+    const storedRizzplay = rizzplayPath(env, "tracehound", "any")
 
     // The registry names rizzstructions as the governor of the skills of tracehound.
-    mkdirSync(dirname(env.CMONIQ_TOOLS_FILE!), { recursive: true })
+    mkdirSync(dirname(registryPath), { recursive: true })
     writeFileSync(
-      env.CMONIQ_TOOLS_FILE!,
+      registryPath,
       JSON.stringify({
         version: 1,
         tools: {
@@ -242,12 +253,139 @@ test("the skills of tracehound stay out of an IDE that rizzstructions serves", (
       writeFileSync(file.path, file.content, "utf8")
     }
 
-    const report = installTracehoundSkills({ ide: "opencode", env })
+    // Dry-run install writes neither IDE skill files nor the rizzplay store file.
+    const dryInstall = installTracehoundSkills({ ide: "opencode", env, dryRun: true })
+    assert.equal(dryInstall.written.length, 0)
+    assert.equal(existsSync(skillFile), false)
+    assert.equal(existsSync(storedRizzplay), false)
 
+    // Real install writes the compiled rizzplay into the rizzplay store and keeps OpenCode's skill folder empty.
+    const report = installTracehoundSkills({ ide: "opencode", env })
     assert.equal(report.written.length, 0, "rizzstructions delivers the skills of tracehound")
+    assert.deepEqual(report.rizzplays, [storedRizzplay])
+    assert.match(renderSkillInstall(report), new RegExp(`rizzplay: ${storedRizzplay.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`))
     assert.equal(existsSync(skillFile), false, "tracehound writes no skill file into the IDE of rizzstructions")
+    assert.equal(existsSync(storedRizzplay), true, "tracehound writes its rizzplay into the rizzplay store")
+
+    const stored = readStoredRizzplay(storedRizzplay)
+    assert.ok(stored, "the stored rizzplay parses cleanly")
+    assert.equal(stored.tool, "tracehound")
+    assert.equal(stored.surface, "any")
+    assert.deepEqual(
+      stored.rizzplay.skills.map((skill) => skill.id),
+      ["use-tracehound", "install-tracehound"],
+    )
+    const entryAfterInstall = readCmoniqToolsRegistry(registryPath).tools["tracehound"]
+    assert.deepEqual(entryAfterInstall?.rizzplays, [storedRizzplay])
+
+    // Check passes when the rizzplay store file matches the deck and no leftover skill sits in OpenCode.
+    const checkOk = checkTracehoundSkills({ ide: "opencode", env })
+    assert.equal(checkOk.upToDate, true)
+    assert.deepEqual(checkOk.rizzplays, [])
+    assert.deepEqual(checkOk.leftOver, [])
+
+    // Check catches an outdated rizzplay in the rizzplay store and names the path in both report and text.
+    writeFileSync(storedRizzplay, JSON.stringify({ ...stored, inputHash: "stale-hash" }), "utf8")
+    const checkOutdated = checkTracehoundSkills({ ide: "opencode", env })
+    assert.equal(checkOutdated.upToDate, false)
+    assert.deepEqual(checkOutdated.rizzplays, [{ path: storedRizzplay, state: "outdated" }])
+    assert.match(renderSkillCheck(checkOutdated), new RegExp(`rizzplay outdated: ${storedRizzplay.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`))
+
+    // Check catches a missing rizzplay in the rizzplay store and names the path in both report and text.
+    rmSync(storedRizzplay, { force: true })
+    const checkMissing = checkTracehoundSkills({ ide: "opencode", env })
+    assert.equal(checkMissing.upToDate, false)
+    assert.deepEqual(checkMissing.rizzplays, [{ path: storedRizzplay, state: "missing" }])
+    assert.match(renderSkillCheck(checkMissing), new RegExp(`rizzplay missing: ${storedRizzplay.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`))
+
+    // Re-install restores the rizzplay; a leftover skill file in OpenCode causes check to fail and name the path.
+    installTracehoundSkills({ ide: "opencode", env })
+    assert.equal(checkTracehoundSkills({ ide: "opencode", env }).upToDate, true)
+    mkdirSync(dirname(skillFile), { recursive: true })
+    writeFileSync(skillFile, "# leftover skill file\n", "utf8")
+    const checkLeftOver = checkTracehoundSkills({ ide: "opencode", env })
+    assert.equal(checkLeftOver.upToDate, false)
+    assert.deepEqual(checkLeftOver.leftOver, [skillFile])
+    assert.match(renderSkillCheck(checkLeftOver), new RegExp(`leftover: ${skillFile.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`))
+    rmSync(skillFile, { force: true })
+    assert.equal(checkTracehoundSkills({ ide: "opencode", env }).upToDate, true)
+
+    // Dry-run remove reports the rizzplay store file without deleting it.
+    const dryRemove = removeTracehoundSkills({ ide: "opencode", env, dryRun: true })
+    assert.ok(dryRemove.removed.includes(storedRizzplay))
+    assert.equal(existsSync(storedRizzplay), true)
+
+    // Real remove deletes the rizzplay from the rizzplay store and clears its registry record.
+    const removed = removeTracehoundSkills({ ide: "opencode", env })
+    assert.ok(removed.removed.includes(storedRizzplay))
+    assert.equal(existsSync(storedRizzplay), false)
+    const entryAfterRemove = readCmoniqToolsRegistry(registryPath).tools["tracehound"]
+    assert.equal(entryAfterRemove?.rizzplays, undefined)
+    assert.equal(checkTracehoundSkills({ ide: "opencode", env }).upToDate, false)
   } finally {
-    rmSync(home, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test("tracehound installs, checks, and removes both the rizzplay store file and compiled skill files across mixed IDEs", () => {
+  const root = mkdtempSync(join(tmpdir(), "tracehound-skills-mixed-"))
+  try {
+    const env: NodeJS.ProcessEnv = isolatedIdeEnv(root)
+    const registryPath = cmoniqToolsPath(env)
+    const opencodeSkill = join(skillAreaDir("opencode", env), "use-tracehound", "SKILL.md")
+    const claudeSkillsDir = skillAreaDir("claude-code", env)
+    const claudeUseSkill = join(claudeSkillsDir, "use-tracehound", "SKILL.md")
+    const claudeInstallSkill = join(claudeSkillsDir, "install-tracehound", "SKILL.md")
+    const unrelatedClaudeSkill = join(claudeSkillsDir, "custom-skill", "SKILL.md")
+    const storedRizzplay = rizzplayPath(env, "tracehound", "any")
+
+    // Both OpenCode (with rizzstructions plugin) and Claude Code (without rizzstructions plugin) exist.
+    mkdirSync(dirname(registryPath), { recursive: true })
+    writeFileSync(
+      registryPath,
+      JSON.stringify({
+        version: 1,
+        tools: {
+          rizzstructions: { package: "@cmoniq/cmoniq-rizzstructions" },
+          tracehound: { governedBy: "rizzstructions" },
+        },
+      }),
+    )
+    for (const file of idePluginSlot("opencode", resolveInterfaceModulePath(), env).files) {
+      mkdirSync(dirname(file.path), { recursive: true })
+      writeFileSync(file.path, file.content, "utf8")
+    }
+    mkdirSync(join(env.HOME!, ".claude", "plugins"), { recursive: true })
+    mkdirSync(dirname(unrelatedClaudeSkill), { recursive: true })
+    writeFileSync(unrelatedClaudeSkill, "# unrelated developer skill\n", "utf8")
+
+    const installed = installTracehoundSkills({ env })
+    assert.deepEqual(installed.written.slice().sort(), [claudeInstallSkill, claudeUseSkill].sort())
+    assert.equal(existsSync(opencodeSkill), false)
+    assert.equal(existsSync(claudeUseSkill), true)
+    assert.equal(existsSync(claudeInstallSkill), true)
+    assert.equal(existsSync(storedRizzplay), true)
+
+    assert.equal(checkTracehoundSkills({ env }).upToDate, true)
+
+    // Deleting the rizzplay store file fails check even while Claude Code's compiled skill files stay intact.
+    rmSync(storedRizzplay, { force: true })
+    assert.equal(checkTracehoundSkills({ env }).upToDate, false)
+
+    // Re-install restores the rizzplay store file and brings the machine back in step.
+    installTracehoundSkills({ env })
+    assert.equal(existsSync(storedRizzplay), true)
+    assert.equal(checkTracehoundSkills({ env }).upToDate, true)
+
+    // Remove deletes both Claude Code skill files and the rizzplay store file, leaving unrelated skills untouched.
+    const removed = removeTracehoundSkills({ env })
+    assert.deepEqual(removed.removed.slice().sort(), [claudeInstallSkill, claudeUseSkill, storedRizzplay].sort())
+    assert.equal(existsSync(claudeUseSkill), false)
+    assert.equal(existsSync(claudeInstallSkill), false)
+    assert.equal(existsSync(storedRizzplay), false)
+    assert.equal(existsSync(unrelatedClaudeSkill), true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
   }
 })
 

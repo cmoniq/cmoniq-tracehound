@@ -7,6 +7,8 @@
 
 /** The words the reader may use at the level of a command. */
 import { AGENTIC_IDES } from "@cmoniq/cmoniq-ide-adapter"
+import { PROBLEM_CATEGORIES } from "./classify.js"
+import { DEFAULT_TRACEHOUND_EXTENSION, type ProCommandName } from "./extension.js"
 import { acceptedValueOf, COMMANDS, flagLabel, flagsOf, type CommandName } from "./usage.js"
 
 /** The rule the refusals of the command line enforce. */
@@ -80,7 +82,7 @@ export function missingAnonymizedRefusal(): string {
  * the flag without looking it up.
  */
 export function missingValueRefusal(flag: string, command: CommandName): string {
-  const accepted = acceptedValueOf(flag)
+  const accepted = acceptedValueOf(flag, command)
   return [
     `REFUSED: the flag ${flag} of tracehound ${command} needs a value.`,
     ...(accepted === undefined ? [] : [`Accepted: ${accepted}.`]),
@@ -131,6 +133,16 @@ export function badLimitRefusal(value: string): string {
     `REFUSED: the value "${value}" of --limit is not a number of entries.`,
     "Accepted: a number of entries above zero.",
     "Run: tracehound runs --limit 20",
+    RULE,
+  ].join("\n")
+}
+
+/** The value of --category on `problems` is not a valid problem category. */
+export function badCategoryRefusal(value: string): string {
+  return [
+    `REFUSED: the value "${value}" of --category is not a valid problem category.`,
+    `Accepted: ${PROBLEM_CATEGORIES.join(", ")}.`,
+    "Run: tracehound problems --category failure --json",
     RULE,
   ].join("\n")
 }
@@ -199,5 +211,27 @@ export function unknownIdeRefusal(value: string): string {
     `Accepted: ${AGENTIC_IDES.join(", ")}.`,
     "Run: tracehound install-skill --ide opencode --json",
     RULE,
+  ].join("\n")
+}
+
+/** A Pro command was invoked while no Pro extension is installed or extension loading is disabled. */
+export function missingProExtensionRefusal(command: ProCommandName, specifier: string | null): string {
+  const disabled = specifier === null
+  return [
+    `REFUSED: tracehound ${command} requires the optional Pro extension (${DEFAULT_TRACEHOUND_EXTENSION}), which is ${disabled ? "disabled via TRACEHOUND_EXTENSION=\"\"" : `not installed (${specifier})`}.`,
+    disabled
+      ? "The way out: unset TRACEHOUND_EXTENSION (or point it at an installed tracehound-pro module) and run the command again."
+      : `The way out: install ${DEFAULT_TRACEHOUND_EXTENSION} (or set TRACEHOUND_EXTENSION=<module-or-path>) and run the command again.`,
+    "Rule: SRQ-TRH-009 (Pro extension seam).",
+  ].join("\n")
+}
+
+/** A Pro command was invoked while the configured Pro extension failed to load or validate. */
+export function brokenProExtensionRefusal(command: ProCommandName, specifier: string, reason: string): string {
+  return [
+    `ERROR: tracehound ${command} could not run because Pro extension "${specifier}" failed to load.`,
+    `Cause: ${reason}`,
+    "The way out: fix or reinstall the extension, or unset TRACEHOUND_EXTENSION (use TRACEHOUND_EXTENSION=\"\" to run Free Core only).",
+    "Rule: SRQ-TRH-009 (Pro extension seam).",
   ].join("\n")
 }

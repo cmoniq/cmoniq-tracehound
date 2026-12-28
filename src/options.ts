@@ -4,7 +4,9 @@
  * Every word of the command line is either a command, a flag, a value or an id - nothing is
  * dropped silently, and a word the tool does not know is refused by name (SRQ-HRN-093).
  */
+import { isProblemCategory, type ProblemCategory } from "./classify.js"
 import {
+  badCategoryRefusal,
   badLimitRefusal,
   leadingFlagRefusal,
   missingIdRefusal,
@@ -26,6 +28,8 @@ export interface TracehoundOptions {
   readonly dir?: string
   readonly since?: string
   readonly program?: string
+  readonly category?: ProblemCategory
+  readonly hideOldBuilds: boolean
   readonly limit: number
   readonly json: boolean
   /** The lanes of the sibling tools are added to the result of the session and of the trace. */
@@ -71,7 +75,17 @@ function valueAfter(words: readonly string[], index: number): string | undefined
 }
 
 /** The flags that take no value. */
-const BOOLEAN_FLAGS = ["--json", "--siblings", "--anonymized", "--yes", "--purge", "--dry-run", "--send", "--help"] as const
+const BOOLEAN_FLAGS = [
+  "--json",
+  "--hide-old-builds",
+  "--siblings",
+  "--anonymized",
+  "--yes",
+  "--purge",
+  "--dry-run",
+  "--send",
+  "--help",
+] as const
 
 const TELEMETRY_SUBCOMMANDS = new Set(["status", "preview", "enable", "mute", "disable", "reset-id"])
 
@@ -81,7 +95,15 @@ export function parseCommandLine(argv: readonly string[]): ParsedCommandLine {
 
   const first = argv[0]
   if (first === "--help" || first === "-h") return { kind: "help", command: null }
-  if (first === "--version" || first === "-V") return { kind: "version" }
+  if (first === "--version" || first === "-V") {
+    if (argv.length > 1) {
+      return {
+        kind: "refusal",
+        message: `REFUSED: "${first}" does not accept extra arguments ("${argv[1]}").\nRun: tracehound --version`,
+      }
+    }
+    return { kind: "version" }
+  }
   // The command line of tracehound starts with a command: a flag belongs behind it.
   if (first.startsWith("-")) return { kind: "refusal", message: leadingFlagRefusal(first) }
   if (!isCommand(first)) return { kind: "refusal", message: unknownCommandRefusal(first) }
@@ -92,6 +114,8 @@ export function parseCommandLine(argv: readonly string[]): ParsedCommandLine {
   let dir: string | undefined
   let since: string | undefined
   let program: string | undefined
+  let category: ProblemCategory | undefined
+  let hideOldBuilds = false
   let limit = DEFAULT_LIMIT
   let json = false
   let siblings = false
@@ -128,6 +152,7 @@ export function parseCommandLine(argv: readonly string[]): ParsedCommandLine {
         return { kind: "refusal", message: unexpectedValueRefusal(flag, command, inline) }
       }
       if (flag === "--json") json = true
+      else if (flag === "--hide-old-builds") hideOldBuilds = true
       else if (flag === "--siblings") siblings = true
       else if (flag === "--anonymized") anonymized = true
       else if (flag === "--yes") yes = true
@@ -148,7 +173,13 @@ export function parseCommandLine(argv: readonly string[]): ParsedCommandLine {
     else if (flag === "--since") since = value
     else if (flag === "--program") program = value
     else if (flag === "--ide") ide = value
-    else if (flag === "--rating" || flag === "--category" || flag === "--summary" || flag === "--origin") {
+    else if (flag === "--category" && command === "problems") {
+      const normalized = value.trim().toLowerCase()
+      if (!isProblemCategory(normalized)) {
+        return { kind: "refusal", message: badCategoryRefusal(value) }
+      }
+      category = normalized
+    } else if (flag === "--rating" || flag === "--category" || flag === "--summary" || flag === "--origin") {
       // Validated and parsed by runFeedbackCliCommand in telemetry.ts.
       continue
     } else {
@@ -164,7 +195,9 @@ export function parseCommandLine(argv: readonly string[]): ParsedCommandLine {
     ...(dir === undefined ? {} : { dir }),
     ...(since === undefined ? {} : { since }),
     ...(program === undefined ? {} : { program }),
+    ...(category === undefined ? {} : { category }),
     ...(ide === undefined ? {} : { ide }),
+    hideOldBuilds,
     limit,
     json,
     siblings,

@@ -24,11 +24,11 @@ tracehound <command> [options]
 
 | Command | Positional args | Specific flags | Description |
 | :--- | :--- | :--- | :--- |
-| `runs` | — | archive flags | List archive runs ordered newest first by epoch moment |
+| `runs` | — | archive flags, `--hide-old-builds` | List archive runs ordered newest first by epoch moment with `build_status` freshness |
 | `session` | `<id>` | archive flags, `--siblings` | List entries matching session `<id>` ordered oldest first |
 | `trace` | `<id>` | archive flags, `--siblings` | List entries matching trace `<id>` ordered oldest first |
-| `problems` | — | archive flags | List `WARN` and `ERROR` entries ordered newest first |
-| `summary` | — | archive flags | Count runs, lines, levels, errors, warnings, and time bounds per program |
+| `problems` | — | archive flags, `--category`, `--hide-old-builds` | List `WARN` and `ERROR` entries ordered newest first with `category` and `build_status` |
+| `summary` | — | archive flags, `--hide-old-builds` | Count runs, lines, levels, categories, freshness, and current build per program |
 | `export-diagnostics` | — | archive flags, `--anonymized` | Emit allowlist-only, redactor-scrubbed diagnostics JSON to `stdout` |
 | `init` | — | `--ide <ide>`, `--yes`, `--dry-run` | Register `tools.tracehound` in `cmoniq-tools.json` and install compiled IDE skills (previews without `--yes`) |
 | `update` | — | `--ide <ide>`, `--dry-run` | Refresh `tools.tracehound` registry metadata and installed IDE skills |
@@ -50,6 +50,8 @@ Every command accepts `--json` and `-h` / `--help`. Unknown commands or flags be
 | `--since <window>` | Archive commands | ISO-8601 timestamp or relative window (`30m`, `24h`, `7d`) | All archive history |
 | `--program <name>` | Archive commands | Program subfolder name | All programs |
 | `--limit <n>` | Archive commands | Positive integer | `50` |
+| `--category <cat>` | `problems` (also `feedback`) | `failure`, `refusal`, or `chatter` | All categories; invalid value refuses with exit `2` |
+| `--hide-old-builds` | `problems`, `summary`, `runs` | Boolean | Off; excludes `superseded` older builds while keeping `current` and `unknown` |
 | `--siblings` | `session`, `trace` | Boolean | Off; queries installed candidate tools read-only |
 | `--anonymized` | `export-diagnostics` | Boolean (required) | Refused with exit `2` if omitted |
 | `--ide <ide>` | Lifecycle and skill commands | `opencode`, `claude-code`, `antigravity`, `codex` | All detected IDEs on the machine |
@@ -74,7 +76,8 @@ Every command accepts `--json` and `-h` / `--help`. Unknown commands or flags be
 - **Default directory:** `$CMON_LOG_DIR` > `$XDG_STATE_HOME/cmon-logging` > `~/.local/state/cmon-logging`. A missing default folder returns an empty result (exit `0`); an explicitly passed `--dir` that does not exist exits `2`; an existing unreadable folder exits `1`.
 - **Formats & deduplication:** Reads `.log` and `.jsonl` files inside `<dir>/<program>/` via `parseLogLine` from `@cmoniq/cmoniq-logging`, skipping rolling `<program>_csummary.log` files so lines are never double-counted.
 - **Ordering:** `runs` and `problems` sort newest first by parsed epoch millisecond timestamp (`time`); `session` and `trace` sort oldest first. Every query result includes both `total` (before `--limit`) and `count` (after `--limit`).
-- **Build identity:** Reads recorded `build_id` values from archive end lines without inspecting git checkouts; archives without a recorded build identity report `"unknown"`.
+- **Build identity & freshness:** Reads recorded `build_id` values from archive end lines without inspecting git checkouts; resolves currently installed build stamps (`build-identity.json`) adjacent to executables on `PATH` (falling back to the newest recorded archive `build_id`) to classify each run and problem line as `current`, `superseded`, or `unknown`.
+- **Problem categories:** Deterministically classifies every `WARN` and `ERROR` line from its `<program>.<subject>.<outcome>` event name and log level into `failure`, `refusal`, or `chatter`.
 
 ---
 
@@ -116,10 +119,20 @@ Output is constructed strictly from an allowlist and never reads source code, pr
 Importing `@cmoniq/cmoniq-tracehound` exposes the same read-only domain layer backing the CLI:
 
 - **Archive scanning:** `scanArchives`, `listArchiveFiles`, `readArchiveLines`, `describeArchive`, `buildIdentitiesByArchive`, `programOfArchive`, `timeOf`, `unreadableFolders`
+- **Classification & build freshness:** `classifyProblemCategory`, `isProblemCategory`, `resolveInstalledBuild`, `createInstalledBuildResolver`, `classifyBuildFreshness`, `aggregateClusterFreshness`, `PROBLEM_CATEGORIES`, `BUILD_FRESHNESS_STATES`
 - **Queries:** `runsResult`, `sessionResult`, `traceResult`, `problemsResult`, `summaryResult`, `filteredLines`
 - **Sibling lanes:** `composeSiblingLanes`, `SIBLING_LANES`, `attorneySessionId`, `readInstalledTools`
 - **Diagnostics export:** `buildExport`, `anonymizedExport`, `hashId`
 - **CLI & skills:** `runCli`, `parseCommandLine`, `installTracehoundSkills`, `checkTracehoundSkills`, `removeTracehoundSkills`, `uninstallTracehound`
+- **Pro extension seam:** `DEFAULT_TRACEHOUND_EXTENSION`, `PRO_COMMANDS`, `isProCommand`, `loadTracehoundExtension`
+
+### Optional Pro Extension Seam (`TRACEHOUND_EXTENSION`)
+
+When an optional Pro extension exporting `createTracehoundExtension()` is installed, `tracehound` delegates `diff`, `report`, and `ui` across the extension seam without adding runtime dependencies or nagging to Free Core:
+
+- **Precedence:** explicit argument > `TRACEHOUND_EXTENSION` env var > `@cmoniq-pro/tracehound-pro` > existing absolute `tools["tracehound-pro"].extensionEntry` in `cmoniq-tools.json` > existing entry in `$XDG_DATA_HOME/cmoniq/pro/tracehound-pro/` (`package.json` `main` or `dist/src/index.js`, defaulting to `~/.local/share/cmoniq/pro/tracehound-pro/`).
+- **Explicit disable:** set `TRACEHOUND_EXTENSION=""` to skip extension loading (and all fallbacks) even if installed.
+- **Failure isolation:** a missing extension leaves Free Core completely silent and refuses Pro commands with exit code `2`; a broken extension logs a `WARNING:` to `stderr`, leaves Free Core unaffected, and exits `1` on Pro commands.
 
 <!-- generated: public-kit.docs-footer -->
 ---

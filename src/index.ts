@@ -4,31 +4,83 @@
  */
 export {
   buildIdentitiesByArchive,
+  buildIdentityOfLine,
+  createStreamBuffer,
   describeArchive,
   isArchiveName,
   isRunEndLine,
   listArchiveFiles,
   programOfArchive,
   readArchiveLines,
+  RUN_FINISHED_EVENT,
   scanArchives,
+  streamArchiveFile,
   timeOf,
   unreadableFolders,
   UNKNOWN_BUILD_IDENTITY,
+  walkArchiveFiles,
   type ArchiveIdentity,
   type ArchiveKind,
   type ArchiveLine,
   type ArchiveScan,
+  type ArchiveWalk,
+  type ScanOptions,
 } from "./archives.js"
 export { defaultArchiveRoot, EXIT_FAILED, EXIT_USAGE, runCli } from "./cli.js"
+export {
+  aggregateClusterFreshness,
+  BUILD_FRESHNESS_STATES,
+  classifyBuildFreshness,
+  classifyProblemCategory,
+  createInstalledBuildResolver,
+  emptyCategoryCounts,
+  emptyFreshnessCounts,
+  isProblemCategory,
+  PROBLEM_CATEGORIES,
+  resolveInstalledBuild,
+  type BuildFreshness,
+  type CategoryCounts,
+  type FreshnessCounts,
+  type InstalledBuildInfo,
+  type MutableCategoryCounts,
+  type MutableFreshnessCounts,
+  type ProblemCategory,
+} from "./classify.js"
 export {
   anonymizedExport,
   buildExport,
   hashId,
+  numericFields,
   RedactorFailure,
   type DiagnosticsExport,
   type IdMetrics,
   type ProgramMetrics,
 } from "./diagnostics.js"
+export {
+  DEFAULT_TRACEHOUND_EXTENSION,
+  isProCommand,
+  loadTracehoundExtension,
+  PRO_COMMANDS,
+  type ProCommandName,
+  type TracehoundExtension,
+  type TracehoundExtensionCommand,
+  type TracehoundExtensionCommandContext,
+  type TracehoundExtensionFactory,
+  type TracehoundExtensionLoadOptions,
+  type TracehoundExtensionLoadResult,
+} from "./extension.js"
+export {
+  badCategoryRefusal,
+  badSinceRefusal,
+  missingDirRefusal,
+  redactorFailureRefusal,
+  unreadableDirRefusal,
+} from "./refusals.js"
+export {
+  executeStreamingQuery,
+  type StreamQueryInput,
+  type StreamQueryOutcome,
+} from "./stream-queries.js"
 export { DEFAULT_LIMIT, parseCommandLine, type ParsedCommandLine, type TracehoundOptions } from "./options.js"
 export {
   filteredLines,
@@ -73,6 +125,8 @@ export {
   tracehoundDeck,
   uninstallTracehound,
   type SkillCommandInput,
+  type TracehoundSkillCheckReport,
+  type TracehoundSkillInstallReport,
   type TracehoundUninstallInput,
   type TracehoundUninstallReport,
 } from "./skills.js"

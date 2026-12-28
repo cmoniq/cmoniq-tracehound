@@ -106,11 +106,16 @@ type LaneOutcome =
   | { readonly ok: false; readonly reason: string; readonly duration_ms: number }
 
 /** Runs the command of a lane and reads its JSON answer. */
-function runLane(lane: SiblingLane, args: readonly string[], env: NodeJS.ProcessEnv): LaneOutcome {
+function runLane(
+  lane: SiblingLane,
+  args: readonly string[],
+  env: NodeJS.ProcessEnv,
+  timeoutMs: number = LANE_TIMEOUT_MS,
+): LaneOutcome {
   const started = Date.now()
   const result = spawnSync(lane.tool, [...args], {
     encoding: "utf8",
-    timeout: LANE_TIMEOUT_MS,
+    timeout: timeoutMs,
     maxBuffer: LANE_MAX_BUFFER,
     env: { ...env },
   })
@@ -134,6 +139,8 @@ export interface LaneRequest {
   readonly command: "session" | "trace"
   readonly id: string
   readonly env: NodeJS.ProcessEnv
+  /** Optional per-lane timeout override in milliseconds (defaults to `LANE_TIMEOUT_MS`). */
+  readonly timeoutMs?: number
 }
 
 /**
@@ -182,7 +189,7 @@ export function composeSiblingLanes(request: LaneRequest): LaneResult[] {
     const args = lane.sessionScoped
       ? [...lane.command, attorneySessionId(request.id)]
       : [...lane.command]
-    const outcome = runLane(lane, args, request.env)
+    const outcome = runLane(lane, args, request.env, request.timeoutMs ?? LANE_TIMEOUT_MS)
     results.push({
       tool: lane.tool,
       status: outcome.ok ? "ok" : "failed",

@@ -25,4 +25,4 @@ draft_state: ai-generated
 - **Postconditions:** WHEN tracehound completes the anonymized export, tracehound shall change no archive file, make no network call, and place no source code, file path, prompt, hostname, or secret in the output.
 - **Acceptance criteria:** `test/tracehound-export.test.ts` verifies the aggregate counts, SHA-256 ID hashing, absence of prompts/code/paths/hostnames, redaction of sensitive program names, the filter of `--since`, the JSON on `stdout` with exit `0` while every network door is closed, the exit `2` refusal when `--anonymized` is omitted, and the failure of the redactor (no export, a message on `stderr`, a nonzero exit code).
 
-Covered by SRQ-TRH-001, SRQ-TRH-002, SRQ-TRH-005, and SRQ-TRH-006 in [the system requirements](../system-requirements/tracehound.md).
+Covered by SRQ-TRH-001, SRQ-TRH-002, SRQ-TRH-005, SRQ-TRH-006, SRQ-TRH-007, and SRQ-TRH-008 in [the system requirements](../system-requirements/tracehound.md).

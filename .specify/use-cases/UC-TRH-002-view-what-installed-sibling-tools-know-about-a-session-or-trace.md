@@ -26,4 +26,4 @@ draft_state: ai-generated
 - **Postconditions:** tracehound opens no sibling tool's private database and modifies no sibling tool state.
 - **Acceptance criteria:** `test/tracehound-siblings.test.ts` verifies the candidate sibling tools that the list of Cmoniq tools names and the candidate sibling tools that the list of Cmoniq tools does not name, the candidate sibling tool whose executable is not on `PATH`, the candidate sibling tool that exits with a non-zero exit code, the candidate sibling tool that answers with something else than JSON, the candidate sibling tool that is still running when the 5-second timeout expires, the skipping of the lane of the session when the command line asked for a trace, and the refusal of `--siblings` on a command that has no sibling lane: the refusal writes `REFUSED: tracehound <command> does not know the flag "--siblings".` on stderr and exits `2`.
 
-Covered by SRQ-TRH-004 and SRQ-TRH-006 in [the system requirements](../system-requirements/tracehound.md).
+Covered by SRQ-TRH-004, SRQ-TRH-006, SRQ-TRH-007, and SRQ-TRH-008 in [the system requirements](../system-requirements/tracehound.md).

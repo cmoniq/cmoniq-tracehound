@@ -25,7 +25,8 @@ function renderRuns(result: RunsResult): string[] {
   const lines = result.runs.map(
     (run) =>
       `${run.program}  ${run.outcome}  ${run.start}  ${run.archive}  ` +
-      `${run.lines} lines, ${run.errors} errors, ${run.warnings} warnings  build ${run.build_id}`,
+      `${run.lines} lines, ${run.errors} errors, ${run.warnings} warnings  build ${run.build_id}` +
+      (run.build_status === "superseded" ? " [old build]" : ""),
   )
   return [header(result), ...lines]
 }
@@ -41,22 +42,41 @@ function renderLanes(result: LinesResult): string[] {
 }
 
 function renderLines(result: LinesResult): string[] {
-  const lines = result.lines.map(
-    (line) =>
-      `${line.timestamp}  ${line.level}  ${line.program}  ${line.event ?? "-"}  ${line.message}`,
-  )
-  return [header(result), `builds: ${result.build_ids.join(", ")}`, ...lines, ...renderLanes(result)]
+  const lines = result.lines.map((line) => {
+    const tags = [
+      ...(line.category ? [`[${line.category}]`] : []),
+      ...(line.build_status === "superseded" ? ["[old build]"] : []),
+    ]
+    const prefix = tags.length > 0 ? `${tags.join(" ")}  ` : ""
+    return `${line.timestamp}  ${line.level}  ${prefix}${line.program}  ${line.event ?? "-"}  ${line.message}`
+  })
+  const summaryLines: string[] = []
+  if (result.categories) {
+    summaryLines.push(
+      `categories: ${result.categories.failure} failures, ${result.categories.refusal} refusals, ${result.categories.chatter} chatter`,
+    )
+  }
+  if (result.freshness) {
+    summaryLines.push(
+      `freshness: ${result.freshness.current} current, ${result.freshness.superseded} superseded, ${result.freshness.unknown} unknown`,
+    )
+  }
+  return [header(result), `builds: ${result.build_ids.join(", ")}`, ...summaryLines, ...lines, ...renderLanes(result)]
 }
 
 function renderSummary(result: SummaryResult): string[] {
   const lines = result.programs.map(
     (program) =>
       `${program.program}  ${program.outcome}  ${program.lines} lines, ` +
-      `${program.errors} errors, ${program.warnings} warnings  ${program.start} .. ${program.end}`,
+      `${program.errors} errors, ${program.warnings} warnings ` +
+      `(${program.categories.failure} failures, ${program.categories.refusal} refusals, ${program.categories.chatter} chatter)  ` +
+      `${program.start} .. ${program.end}`,
   )
   const totals =
     `total: ${result.totals.lines} lines in ${result.totals.runs} runs, ` +
-    `${result.totals.errors} errors, ${result.totals.warnings} warnings`
+    `${result.totals.errors} errors, ${result.totals.warnings} warnings ` +
+    `(${result.totals.categories.failure} failures, ${result.totals.categories.refusal} refusals, ${result.totals.categories.chatter} chatter; ` +
+    `${result.totals.freshness.current} current, ${result.totals.freshness.superseded} superseded, ${result.totals.freshness.unknown} unknown)`
   return [header(result), ...lines, totals]
 }
 

@@ -1,10 +1,10 @@
-1. **Start with the summary.** It names the programs, the runs and the levels in one call:
+1. **Start with the summary.** It names the programs, the runs, the problem categories (`failure`, `refusal`, `chatter`), and build freshness (`current`, `superseded`, `unknown`) in one call:
    ```bash
-   tracehound summary --since 24h --json
+   tracehound summary --since 24h --hide-old-builds --json
    ```
-2. **Find the run that failed.** The problems are the WARN and ERROR lines, the newest first:
+2. **Find the active failure.** Filter out expected guard refusals, operational chatter, and superseded older builds:
    ```bash
-   tracehound problems --since 24h --json
+   tracehound problems --since 24h --category failure --hide-old-builds --json
    ```
 3. **Read the story of one run.** The trace id of a problem line is the way into the run:
    ```bash

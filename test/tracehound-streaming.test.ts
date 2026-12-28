@@ -5,7 +5,7 @@
  * query functions while keeping memory bounded.
  */
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
+import { execFile } from "node:child_process"
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -46,12 +46,23 @@ interface CliRun {
   readonly stderr: string
 }
 
-function run(args: readonly string[]): CliRun {
-  const result = spawnSync(process.execPath, [CLI, ...args], {
-    encoding: "utf8",
-    env: { ...process.env, CMON_LOG_DIR: logDir },
+function run(args: readonly string[], nodeFlags: readonly string[] = []): Promise<CliRun> {
+  return new Promise((resolveRun) => {
+    execFile(
+      process.execPath,
+      [...nodeFlags, CLI, ...args],
+      { encoding: "utf8", env: { ...process.env, CMON_LOG_DIR: logDir }, maxBuffer: 16 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        const code =
+          err && typeof (err as NodeJS.ErrnoException & { code?: number | string }).code === "number"
+            ? (err as unknown as { code: number }).code
+            : err
+              ? 1
+              : 0
+        resolveRun({ code, stdout: stdout ?? "", stderr: stderr ?? "" })
+      },
+    )
   })
-  return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr }
 }
 
 function jsonLine(ts: string, level: string, program: string, msg: string, trace: string, session?: string): string {
@@ -69,8 +80,8 @@ function jsonLine(ts: string, level: string, program: string, msg: string, trace
   })
 }
 
-describe("pre-filtering before reading archives", () => {
-  it("skips unrelated program folders when --program is given, and still fails without --program", () => {
+describe("pre-filtering before reading archives", { concurrency: 2 }, () => {
+  it("skips unrelated program folders when --program is given, and still fails without --program", async () => {
     const dir = join(workDir, "program-prune")
     const targetDir = join(dir, "target")
     const lockedOtherDir = join(dir, "unrelated")
@@ -90,15 +101,15 @@ describe("pre-filtering before reading archives", () => {
     chmodSync(lockedOtherDir, 0o000)
 
     try {
-      // With --program target, unrelated/ must never be opened or walked.
-      const filtered = run(["runs", "--program", "target", "--dir", dir, "--json"])
+      const [filtered, unfiltered] = await Promise.all([
+        run(["runs", "--program", "target", "--dir", dir, "--json"]),
+        run(["runs", "--dir", dir, "--json"]),
+      ])
       assert.equal(filtered.code, 0, `expected exit 0, got ${filtered.code}: ${filtered.stderr}`)
       const parsed = JSON.parse(filtered.stdout) as { total: number; runs: { program: string }[] }
       assert.equal(parsed.total, 1)
       assert.equal(parsed.runs[0].program, "target")
 
-      // Without --program, the unreadable folder must still fail with exit 1 (SRQ-TRH-002).
-      const unfiltered = run(["runs", "--dir", dir, "--json"])
       assert.equal(unfiltered.code, 1)
       assert.match(unfiltered.stderr, /unrelated/)
     } finally {
@@ -106,7 +117,7 @@ describe("pre-filtering before reading archives", () => {
     }
   })
 
-  it("prunes files whose mtime precedes --since without reading them, while honoring the skew margin", () => {
+  it("prunes files whose mtime precedes --since without reading them, while honoring the skew margin", async () => {
     const dir = join(workDir, "mtime-prune")
     const progDir = join(dir, "app")
     mkdirSync(progDir, { recursive: true })
@@ -146,7 +157,7 @@ describe("pre-filtering before reading archives", () => {
     const freshTime = new Date("2026-06-01T12:05:00.000Z")
     utimesSync(freshFile, freshTime, freshTime)
 
-    const result = run(["problems", "--since", since.toISOString(), "--dir", dir, "--json"])
+    const result = await run(["problems", "--since", since.toISOString(), "--dir", dir, "--json"])
     assert.equal(result.code, 0, result.stderr)
     const parsed = JSON.parse(result.stdout) as { total: number; lines: { message: string }[] }
     assert.deepEqual(
@@ -157,8 +168,8 @@ describe("pre-filtering before reading archives", () => {
   })
 })
 
-describe("streaming chunk safety and query parity", () => {
-  it("preserves multi-byte UTF-8 characters split across a 64 KiB chunk boundary", () => {
+describe("streaming chunk safety and query parity", { concurrency: 3 }, () => {
+  it("preserves multi-byte UTF-8 characters split across a 64 KiB chunk boundary", async () => {
     const dir = join(workDir, "utf8-boundary")
     const progDir = join(dir, "utf8app")
     mkdirSync(progDir, { recursive: true })
@@ -178,7 +189,7 @@ describe("streaming chunk safety and query parity", () => {
     }
     writeFileSync(join(progDir, "20260201_120000_000_utf8app.jsonl"), `${lines.join("\n")}\n`, "utf8")
 
-    const result = run(["trace", "01JUTF8", "--limit", "700", "--dir", dir, "--json"])
+    const result = await run(["trace", "01JUTF8", "--limit", "700", "--dir", dir, "--json"])
     assert.equal(result.code, 0, result.stderr)
     const parsed = JSON.parse(result.stdout) as { total: number; lines: { message: string }[] }
     assert.equal(parsed.total, 650)
@@ -188,82 +199,11 @@ describe("streaming chunk safety and query parity", () => {
     }
   })
 
-  it("matches in-memory query results across all six commands and normalizes warning/critical levels", () => {
+  it("matches in-memory query results across all six commands and normalizes warning/critical levels", async () => {
     const fixtures = writeFixtureArchives(join(workDir, "parity-basic"))
     const buildFixtures = writeBuildIdentityArchives(join(workDir, "parity-build"))
     const mixedFixtures = writeMixedFormatArchives(join(workDir, "parity-mixed"))
     const telemetryFixtures = writeTelemetryArchives(join(workDir, "parity-telemetry"))
-
-    // Verify full parity against in-memory queries on fixture archives.
-    const scan = scanArchives(fixtures)
-    const ctx = (overrides: Partial<QueryContext> = {}): QueryContext => ({
-      root: fixtures,
-      lines: scan.lines,
-      since: null,
-      program: null,
-      limit: 50,
-      ...overrides,
-    })
-
-    assert.deepEqual(JSON.parse(run(["runs", "--dir", fixtures, "--json"]).stdout), runsResult(ctx()))
-    assert.deepEqual(
-      JSON.parse(run(["runs", "--limit", "1", "--dir", fixtures, "--json"]).stdout),
-      runsResult(ctx({ limit: 1 })),
-    )
-    assert.deepEqual(
-      JSON.parse(run(["session", "ses_one", "--dir", fixtures, "--json"]).stdout),
-      sessionResult(ctx(), "ses_one"),
-    )
-    assert.deepEqual(
-      JSON.parse(run(["trace", TEXT_TRACE, "--dir", fixtures, "--json"]).stdout),
-      traceResult(ctx(), TEXT_TRACE),
-    )
-    assert.deepEqual(
-      JSON.parse(run(["trace", JSONL_TRACE, "--dir", fixtures, "--json"]).stdout),
-      traceResult(ctx(), JSONL_TRACE),
-    )
-    assert.deepEqual(
-      JSON.parse(run(["problems", "--limit", "2", "--dir", fixtures, "--json"]).stdout),
-      problemsResult(ctx({ limit: 2 })),
-    )
-    assert.deepEqual(
-      JSON.parse(run(["summary", "--dir", fixtures, "--json"]).stdout),
-      summaryResult(ctx()),
-    )
-
-    // Verify build_ids parity on build-identity archives (including truncated problems limit).
-    const buildScan = scanArchives(buildFixtures)
-    const buildCtx: QueryContext = {
-      root: buildFixtures,
-      lines: buildScan.lines,
-      since: null,
-      program: null,
-      limit: 50,
-    }
-    assert.deepEqual(
-      JSON.parse(run(["runs", "--dir", buildFixtures, "--json"]).stdout),
-      runsResult(buildCtx),
-    )
-    assert.deepEqual(
-      JSON.parse(run(["session", "ses_build", "--dir", buildFixtures, "--json"]).stdout),
-      sessionResult(buildCtx, "ses_build"),
-    )
-
-    // Verify mixed-format ordering parity.
-    const mixedScan = scanArchives(mixedFixtures)
-    assert.deepEqual(
-      JSON.parse(run(["runs", "--dir", mixedFixtures, "--json"]).stdout),
-      runsResult({ root: mixedFixtures, lines: mixedScan.lines, since: null, program: null, limit: 50 }),
-    )
-
-    // Verify export-diagnostics parity.
-    const teleScan = scanArchives(telemetryFixtures)
-    assert.deepEqual(
-      JSON.parse(run(["export-diagnostics", "--anonymized", "--dir", telemetryFixtures, "--json"]).stdout),
-      anonymizedExport(teleScan.lines, 50),
-    )
-
-    // Verify case-insensitive warning/critical JSONL lines are not dropped by the problems pre-filter.
     const levelDir = join(workDir, "parity-levels")
     mkdirSync(join(levelDir, "lvl"), { recursive: true })
     writeFileSync(
@@ -276,7 +216,62 @@ describe("streaming chunk safety and query parity", () => {
       ].join("\n"),
       "utf8",
     )
-    const lvlRes = JSON.parse(run(["problems", "--dir", levelDir, "--json"]).stdout) as {
+
+    const scan = scanArchives(fixtures)
+    const ctx = (overrides: Partial<QueryContext> = {}): QueryContext => ({
+      root: fixtures,
+      lines: scan.lines,
+      since: null,
+      program: null,
+      limit: 50,
+      ...overrides,
+    })
+    const buildScan = scanArchives(buildFixtures)
+    const buildCtx: QueryContext = { root: buildFixtures, lines: buildScan.lines, since: null, program: null, limit: 50 }
+    const mixedScan = scanArchives(mixedFixtures)
+    const teleScan = scanArchives(telemetryFixtures)
+
+    const cliArgSets: readonly (readonly string[])[] = [
+      ["runs", "--dir", fixtures, "--json"],
+      ["runs", "--limit", "1", "--dir", fixtures, "--json"],
+      ["session", "ses_one", "--dir", fixtures, "--json"],
+      ["trace", TEXT_TRACE, "--dir", fixtures, "--json"],
+      ["trace", JSONL_TRACE, "--dir", fixtures, "--json"],
+      ["problems", "--limit", "2", "--dir", fixtures, "--json"],
+      ["summary", "--dir", fixtures, "--json"],
+      ["runs", "--dir", buildFixtures, "--json"],
+      ["session", "ses_build", "--dir", buildFixtures, "--json"],
+      ["runs", "--dir", mixedFixtures, "--json"],
+      ["export-diagnostics", "--anonymized", "--dir", telemetryFixtures, "--json"],
+      ["problems", "--dir", levelDir, "--json"],
+    ]
+    const outputs = new Array<CliRun>(cliArgSets.length)
+    let cursor = 0
+    await Promise.all(
+      Array.from({ length: 6 }, async () => {
+        while (cursor < cliArgSets.length) {
+          const i = cursor++
+          outputs[i] = await run(cliArgSets[i]!)
+        }
+      }),
+    )
+
+    assert.deepEqual(JSON.parse(outputs[0]!.stdout), runsResult(ctx()))
+    assert.deepEqual(JSON.parse(outputs[1]!.stdout), runsResult(ctx({ limit: 1 })))
+    assert.deepEqual(JSON.parse(outputs[2]!.stdout), sessionResult(ctx(), "ses_one"))
+    assert.deepEqual(JSON.parse(outputs[3]!.stdout), traceResult(ctx(), TEXT_TRACE))
+    assert.deepEqual(JSON.parse(outputs[4]!.stdout), traceResult(ctx(), JSONL_TRACE))
+    assert.deepEqual(JSON.parse(outputs[5]!.stdout), problemsResult(ctx({ limit: 2 })))
+    assert.deepEqual(JSON.parse(outputs[6]!.stdout), summaryResult(ctx()))
+    assert.deepEqual(JSON.parse(outputs[7]!.stdout), runsResult(buildCtx))
+    assert.deepEqual(JSON.parse(outputs[8]!.stdout), sessionResult(buildCtx, "ses_build"))
+    assert.deepEqual(
+      JSON.parse(outputs[9]!.stdout),
+      runsResult({ root: mixedFixtures, lines: mixedScan.lines, since: null, program: null, limit: 50 }),
+    )
+    assert.deepEqual(JSON.parse(outputs[10]!.stdout), anonymizedExport(teleScan.lines, 50))
+
+    const lvlRes = JSON.parse(outputs[11]!.stdout) as {
       total: number
       lines: { level: string; message: string }[]
     }
@@ -287,7 +282,7 @@ describe("streaming chunk safety and query parity", () => {
     )
   })
 
-  it("streams a ~16 MiB multi-archive tree within a 64 MiB V8 heap limit", () => {
+  it("streams a ~16 MiB multi-archive tree within a 64 MiB V8 heap limit", async () => {
     const dir = join(workDir, "heap-bound")
     const noisyDir = join(dir, "noisy")
     const targetDir = join(dir, "target")
@@ -307,26 +302,21 @@ describe("streaming chunk safety and query parity", () => {
       "utf8",
     )
 
-    const runTight = (args: readonly string[]): CliRun => {
-      const result = spawnSync(process.execPath, ["--max-old-space-size=64", CLI, ...args], {
-        encoding: "utf8",
-        env: { ...process.env, CMON_LOG_DIR: logDir },
-      })
-      return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr }
-    }
+    const [traceHit, problems, summary] = await Promise.all([
+      run(["trace", "01JNEEDLE", "--dir", dir, "--json"], ["--max-old-space-size=64"]),
+      run(["problems", "--limit", "5", "--dir", dir, "--json"], ["--max-old-space-size=64"]),
+      run(["summary", "--dir", dir, "--json"], ["--max-old-space-size=64"]),
+    ])
 
-    const traceHit = runTight(["trace", "01JNEEDLE", "--dir", dir, "--json"])
     assert.equal(traceHit.code, 0, traceHit.stderr)
     assert.equal((JSON.parse(traceHit.stdout) as { total: number }).total, 1)
 
-    const problems = runTight(["problems", "--limit", "5", "--dir", dir, "--json"])
     assert.equal(problems.code, 0, problems.stderr)
     const probData = JSON.parse(problems.stdout) as { total: number; count: number; lines: { message: string }[] }
     assert.equal(probData.total, 31)
     assert.equal(probData.count, 5)
     assert.equal(probData.lines[0].message, "needle-hit")
 
-    const summary = runTight(["summary", "--dir", dir, "--json"])
     assert.equal(summary.code, 0, summary.stderr)
     const sumData = JSON.parse(summary.stdout) as { totals: { runs: number; lines: number; warnings: number; errors: number } }
     assert.equal(sumData.totals.runs, 31)

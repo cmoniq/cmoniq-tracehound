@@ -1,20 +1,22 @@
-# @cmoniq/cmoniq-tracehound
+<!-- generated: public-kit.llms-header -->
+# tracehound (@cmoniq/cmoniq-tracehound)
 
 > Follow every agent run, session, warning, and sibling-tool timeline from one read-only CLI — and export zero-PII diagnostics without ever mutating a log or store.
 
-Read-only agent-first CLI and TypeScript library for inspecting `cmon-logging` archives (`.log` and `.jsonl`), composing optional read-only sibling-tool JSON lanes (`--siblings`), and exporting allowlist-only anonymized diagnostics (`export-diagnostics --anonymized`).
+Read-only unified session & cross-tool trace inspector.
 
-## Documentation
-- [README](README.md): Overview, capabilities at a glance, quick start, and Cmoniq companions.
-- [Quickstart](docs/quickstart.md): 5-minute install, copy-paste agent setup prompt, core queries, sibling lanes, anonymized export, and IDE skill installation.
-- [Technical Reference](docs/reference.md): Complete CLI commands and flags, exit codes, JSON output schemas, sibling-lane protocol, allowlist-only export schema, and TypeScript exports.
+## Entry points
+- [README](README.md): Overview, highlights, quick start, and companions.
+- [Quickstart guide](docs/quickstart.md): 5-minute install, copy-paste agent setup prompt, archive queries, sibling lanes, anonymized export, and IDE skill setup
+- [Technical reference](docs/reference.md): Complete CLI commands and flags, exit codes, JSON output schemas, sibling-lane protocol, allowlist-only export schema, and TypeScript API
+<!-- /generated -->
 - [Architecture diagram spec](assets/architecture.json): Machine-readable read-only trace pipeline (`cmon-logging` archives, optional sibling lanes, timeline views, zero-PII diagnostics).
 
 ## Agent Skills
 - [install-tracehound](skills/install-tracehound/SKILL.md): Self-contained bootstrap procedure for install, `init`, `doctor`, `update`, and `uninstall`.
 - [use-tracehound](skills/use-tracehound/SKILL.md): Compiled agent skill instructing coding agents to query archives with `tracehound` instead of grepping raw log files.
 
-## Core Commands
+## Agent CLI commands
 - `tracehound runs [--since <window>] [--program <name>] [--limit <n>] [--json]`
 - `tracehound session <id> [--siblings] [--since <window>] [--program <name>] [--limit <n>] [--json]`
 - `tracehound trace <id> [--siblings] [--since <window>] [--program <name>] [--limit <n>] [--json]`
@@ -28,3 +30,10 @@ Read-only agent-first CLI and TypeScript library for inspecting `cmon-logging` a
 - `tracehound uninstall [--purge] [--dry-run] [--json]`
 - `tracehound telemetry [status|preview|enable|mute|disable|reset-id] [--json]`
 - `tracehound feedback [--rating 1-5] [--category <cat>] [--summary <text>] [--origin human|agent_assisted] [--dry-run|--send] [--json]`
+
+<!-- generated: public-kit.llms-companions -->
+## Works with
+- [rattorney](https://github.com/cmoniq/cmoniq-rattorney): Correlate request contracts, readings, and validations alongside log archives in one read-only session query.
+- [squirrelevant](https://github.com/cmoniq/cmoniq-squirrelevant): Inspect proxy health, cache hits, and pruning telemetry alongside every agent session.
+- [rizzstructions](https://github.com/cmoniq/cmoniq-rizzstructions): Deliver tracehound's agent skill automatically as a compiled rizzplay without standalone skill duplication.
+<!-- /generated -->

@@ -26,4 +26,4 @@ draft_state: ai-generated
 - **Postconditions:** tracehound creates, changes, and deletes no archive file; the developer or the coding agent has the exact matching entries, the total count, and the returned count.
 - **Acceptance criteria:** `test/tracehound-queries.test.ts` and `test/tracehound-cli.test.ts` verify text and JSONL parsing, the ordering of every command (`runs` and `problems` newest first, `session` and `trace` oldest first), the filters of the command line, the fields `total` and `count` of a result, the empty default folder, the missing `--dir` refusal (exit `2`), and the unreadable folder error (exit `1`).
 
-Covered by SRQ-TRH-001, SRQ-TRH-002, SRQ-TRH-003, and SRQ-TRH-006 in [the system requirements](../system-requirements/tracehound.md).
+Covered by SRQ-TRH-001, SRQ-TRH-002, SRQ-TRH-003, SRQ-TRH-006, SRQ-TRH-007, and SRQ-TRH-008 in [the system requirements](../system-requirements/tracehound.md).

@@ -85,7 +85,7 @@ function toNumber(value: unknown): number | null {
  * The fields are an object in a JSONL archive and the text of the fields in a text archive, so
  * both forms are read; a text field is a list of `key=value` pairs.
  */
-function numericFields(fields: unknown): Record<string, number> {
+export function numericFields(fields: unknown): Record<string, number> {
   const numbers: Record<string, number> = {}
   if (fields === null || fields === undefined) return numbers
 

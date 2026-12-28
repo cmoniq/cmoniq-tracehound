@@ -2,6 +2,26 @@
 
 All notable changes to `@cmoniq/cmoniq-tracehound` are documented in this file.
 
+## 0.6.0 - 2026-12-28
+
+### Added
+
+- Classify problem categories and build freshness across CLI queries.
+- Add an optional extension seam with `cmoniq-tools.json` and XDG data directory fallback resolution, and export streaming scanner helpers.
+
+### Changed
+
+- Tag the bundled `use-tracehound` skill with `followUpCheck` metadata and require `@cmoniq/cmoniq-config` `^0.8.0`, `@cmoniq/cmoniq-ide-adapter` `^0.14.0`, and `@cmoniq/cmoniq-rizzler` `^0.5.0`.
+
+### Fixed
+
+- Surface `rizzplay`-store and leftover-file drift during lifecycle checks.
+- Skip CLI telemetry during anonymized exports and reports.
+
+### Documentation
+
+- Document problem category and build freshness query options, as well as extension seam and fallback resolution, in the technical reference.
+
 ## 0.5.0 - 2026-12-24
 
 ### Added

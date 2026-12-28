@@ -23,6 +23,7 @@ import {
   type PushRizzplayOptions,
   type PushRizzplayReport,
   type Rizzdeck,
+  type RizzplayDrift,
   type SkillCheckReport,
   type SkillInstallReport,
   type SkillRemoveReport,
@@ -118,6 +119,22 @@ export function pushTracehoundRizzplay(options: PushRizzplayOptions = {}): PushR
   })
 }
 
+/** What an installation of tracehound's skills did, including rizzplay-store writes. */
+export interface TracehoundSkillInstallReport extends SkillInstallReport {
+  /** The compiled rizzplay files written or tracked in the rizzplay store. */
+  readonly rizzplays: readonly string[]
+}
+
+/** What a check of tracehound's installed skills found, including rizzplay-store and leftover drift. */
+export interface TracehoundSkillCheckReport extends SkillCheckReport {
+  /** Skill files of tracehound still sitting in an IDE that rizzstructions serves. */
+  readonly leftOver: readonly string[]
+  /** Missing or outdated tracehound rizzplay files in the rizzplay store. */
+  readonly rizzplays: readonly RizzplayDrift[]
+  /** Recorded native skill paths in the registry that are missing on disk. */
+  readonly recordedMissing: readonly string[]
+}
+
 /**
  * Install the skills of tracehound into the skill folders of the machine.
  *
@@ -125,7 +142,7 @@ export function pushTracehoundRizzplay(options: PushRizzplayOptions = {}): PushR
  * rizzstructions does not serve, writes the rizzplay of the tool into the store of the machine
  * where rizzstructions does serve them, and records in the registry of the tools what it wrote.
  */
-export function installTracehoundSkills(input: SkillCommandInput = {}): SkillInstallReport {
+export function installTracehoundSkills(input: SkillCommandInput = {}): TracehoundSkillInstallReport {
   const env = input.env ?? process.env
   const folder = input.deckFolder ?? deckFolder()
   const deck = tracehoundDeck(folder)
@@ -143,6 +160,7 @@ export function installTracehoundSkills(input: SkillCommandInput = {}): SkillIns
     unchanged: report.unchanged,
     kept: report.kept,
     removed: report.removed,
+    rizzplays: report.rizzplays,
   }
 }
 
@@ -151,9 +169,10 @@ export function installTracehoundSkills(input: SkillCommandInput = {}): SkillIns
  *
  * The check asks the machine what it holds: the skill file the deck gives and the folder lacks,
  * the skill file whose text differs and the skill file of a skill the deck no longer gives. An IDE
- * that rizzstructions serves holds no skill file of tracehound, and the check says so.
+ * that rizzstructions serves holds no skill file of tracehound, and the check verifies both that
+ * the IDE skill folder stays clean and that the rizzplay store holds the current tracehound rizzplay.
  */
-export function checkTracehoundSkills(input: SkillCommandInput = {}): SkillCheckReport {
+export function checkTracehoundSkills(input: SkillCommandInput = {}): TracehoundSkillCheckReport {
   const env = input.env ?? process.env
   const folder = input.deckFolder ?? deckFolder()
   const deck = tracehoundDeck(folder)
@@ -170,6 +189,9 @@ export function checkTracehoundSkills(input: SkillCommandInput = {}): SkillCheck
     missing: report.missing,
     outdated: report.outdated,
     stale: report.stale,
+    leftOver: report.leftOver,
+    rizzplays: report.rizzplays,
+    recordedMissing: report.recordedMissing,
   }
 }
 
@@ -195,22 +217,35 @@ export function removeTracehoundSkills(input: SkillCommandInput = {}): SkillRemo
 }
 
 /** The report of an installation, as the reader reads it. */
-export function renderSkillInstall(report: SkillInstallReport): string {
+export function renderSkillInstall(
+  report: SkillInstallReport & { readonly rizzplays?: readonly string[] },
+): string {
+  const rizzplays = report.rizzplays ?? []
   return [
-    `the skills of tracehound: ${report.written.length} written, ${report.unchanged.length} in step, ${report.removed.length} removed.`,
+    `the skills of tracehound: ${report.written.length} written, ${report.unchanged.length} in step, ${report.removed.length} removed${rizzplays.length > 0 ? `, ${rizzplays.length} rizzplay(s)` : ""}.`,
     ...report.written.map((path) => `  written: ${path}`),
+    ...rizzplays.map((path) => `  rizzplay: ${path}`),
     ...report.removed.map((path) => `  removed: ${path}`),
   ].join("\n")
 }
 
 /** The report of a check, as the reader reads it. */
-export function renderSkillCheck(report: SkillCheckReport): string {
+export function renderSkillCheck(
+  report: SkillCheckReport & {
+    readonly leftOver?: readonly string[]
+    readonly rizzplays?: readonly RizzplayDrift[]
+    readonly recordedMissing?: readonly string[]
+  },
+): string {
   if (report.upToDate) return "the skills of tracehound are in step with the skill folders of the machine."
   return [
     "the skills of tracehound and the skill folders of the machine differ:",
     ...report.missing.map((path) => `  missing: ${path}`),
     ...report.outdated.map((path) => `  outdated: ${path}`),
     ...report.stale.map((path) => `  stale: ${path}`),
+    ...(report.leftOver ?? []).map((path) => `  leftover: ${path}`),
+    ...(report.rizzplays ?? []).map((drift) => `  rizzplay ${drift.state}: ${drift.path}`),
+    ...(report.recordedMissing ?? []).map((path) => `  recorded missing: ${path}`),
   ].join("\n")
 }
 
