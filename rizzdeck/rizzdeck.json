@@ -30,9 +30,6 @@
             "commandMatches": "\\b(?:cat|tail|head|less|sed|awk)\\b[^|;&]*cmon-logging"
           }
         ],
-        "followUpCheck": {
-          "commandMatches": "\\btracehound\\b"
-        },
         "forms": {
           "brief": "Read the archives of the machine with tracehound instead of grepping the log files by hand.",
           "nudge": "The archives of the machine are read with tracehound."

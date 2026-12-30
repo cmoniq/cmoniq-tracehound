@@ -1,6 +1,7 @@
 /** Shared query context and result shapes for `tracehound` archive queries. */
+import type { ToolUiLink } from "@cmoniq/cmoniq-config"
 import type { ArchiveKind, ArchiveLine } from "./archives.js"
-import type { BuildFreshness, CategoryCounts, FreshnessCounts, ProblemCategory } from "./classify.js"
+import type { BuildFreshness, CategoryCounts, FreshnessCounts, ProblemCategory, TriageStatus } from "./classify.js"
 import type { DiagnosticsExport } from "./diagnostics.js"
 import type { LaneResult } from "./siblings.js"
 
@@ -46,7 +47,9 @@ export interface RunRecord {
   readonly levels: Readonly<Record<string, number>>
   readonly errors: number
   readonly warnings: number
+  readonly categories: CategoryCounts
   readonly outcome: "SUCCESS" | "WARN" | "ERROR"
+  readonly triage_status: TriageStatus
   readonly traces: readonly string[]
   /** The identity of the build that the run recorded in the end line of its archive (or `unknown`). */
   readonly build_id: string
@@ -65,6 +68,7 @@ export interface ProgramSummary {
   readonly freshness: FreshnessCounts
   readonly current_build_id: string | null
   readonly outcome: "SUCCESS" | "WARN" | "ERROR"
+  readonly triage_status: TriageStatus
   readonly start: string
   readonly end: string
 }
@@ -78,6 +82,7 @@ export interface RunsResult {
   readonly count: number
   readonly total: number
   readonly runs: readonly RunRecord[]
+  readonly uiLink?: ToolUiLink
 }
 
 /** The result of the lines of a session, of a trace and of the problems. */
@@ -96,6 +101,7 @@ export interface LinesResult {
   readonly freshness?: FreshnessCounts
   /** The lanes of the sibling tools; absent when the command line did not ask for them. */
   readonly lanes?: readonly LaneResult[]
+  readonly uiLink?: ToolUiLink
 }
 
 /** The result of the summary. */
@@ -116,6 +122,7 @@ export interface SummaryResult {
     readonly freshness: FreshnessCounts
     readonly levels: Readonly<Record<string, number>>
   }
+  readonly uiLink?: ToolUiLink
 }
 
 /** The result of every command. */

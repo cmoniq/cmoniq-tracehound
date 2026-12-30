@@ -5,6 +5,8 @@ import { buildIdentitiesByArchive, UNKNOWN_BUILD_IDENTITY, type ArchiveLine } fr
 import {
   classifyBuildFreshness,
   classifyProblemCategory,
+  classifyRunTriageStatus,
+  classifyTriageStatus,
   createInstalledBuildResolver,
   emptyCategoryCounts,
   emptyFreshnessCounts,
@@ -116,10 +118,13 @@ export function runsResult(context: QueryContext): RunsResult {
   const runs: RunRecord[] = []
   for (const [archive, lines] of byArchive.entries()) {
     const traces: string[] = []
+    const categories = emptyCategoryCounts()
     let maxTime: number | null = null
     for (const line of lines) {
       if (line.trace !== null && !traces.includes(line.trace)) traces.push(line.trace)
       if (line.time !== null && (maxTime === null || line.time > maxTime)) maxTime = line.time
+      const cat = classifyProblemCategory(line)
+      if (cat) categories[cat] += 1
     }
     const buildId = identities.get(archive) ?? UNKNOWN_BUILD_IDENTITY
     const program = lines[0].program
@@ -142,7 +147,9 @@ export function runsResult(context: QueryContext): RunsResult {
       levels: countLevels(lines),
       errors: lines.filter((line) => line.level === "ERROR").length,
       warnings: lines.filter((line) => line.level === "WARN").length,
+      categories,
       outcome: outcomeOf(lines),
+      triage_status: classifyRunTriageStatus(categories, buildStatus),
       traces,
       build_id: buildId,
       build_status: buildStatus,
@@ -314,6 +321,8 @@ export function summaryResult(context: QueryContext): SummaryResult {
     const installed = resolveInstalled(program)
     const latestBuild = latestBuilds.get(program) ?? null
     const categories = emptyCategoryCounts()
+    const activeCategories = emptyCategoryCounts()
+    let supersededProblems = 0
     const freshness = emptyFreshnessCounts()
     for (const line of programLines) {
       const cat = classifyProblemCategory(line)
@@ -327,6 +336,8 @@ export function summaryResult(context: QueryContext): SummaryResult {
       })
       categories[cat] += 1
       freshness[status] += 1
+      if (status === "superseded") supersededProblems += 1
+      else activeCategories[cat] += 1
       totalCategories[cat] += 1
       totalFreshness[status] += 1
     }
@@ -341,11 +352,17 @@ export function summaryResult(context: QueryContext): SummaryResult {
       freshness,
       current_build_id: installed?.identity ?? latestBuild,
       outcome: outcomeOf(programLines),
+      triage_status: classifyTriageStatus({
+        activeFailures: activeCategories.failure,
+        activeRefusals: activeCategories.refusal,
+        activeChatter: activeCategories.chatter,
+        supersededProblems,
+      }),
       start: programLines[0].timestamp,
       end: programLines[programLines.length - 1].timestamp,
     }
   })
-  programs.sort((left, right) => right.lines - left.lines)
+  programs.sort((left, right) => right.lines - left.lines || left.program.localeCompare(right.program))
 
   return {
     command: "summary",

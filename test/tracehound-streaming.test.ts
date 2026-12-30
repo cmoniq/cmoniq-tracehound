@@ -35,6 +35,9 @@ const CLI = resolve(HERE, "..", "src", "cli.js")
 
 const workDir = mkdtempSync(join(tmpdir(), "tracehound-stream-"))
 const logDir = join(workDir, "logs")
+const configDir = join(workDir, "config")
+const stateDir = join(workDir, "state")
+const dataDir = join(workDir, "data")
 
 after(() => {
   rmSync(workDir, { recursive: true, force: true })
@@ -47,11 +50,21 @@ interface CliRun {
 }
 
 function run(args: readonly string[], nodeFlags: readonly string[] = []): Promise<CliRun> {
+  // Isolate from host cmoniq-tools.json and Pro extensions even when invoked directly without --import suite-setup.js.
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    CMON_LOG_DIR: logDir,
+    XDG_CONFIG_HOME: configDir,
+    XDG_STATE_HOME: stateDir,
+    XDG_DATA_HOME: dataDir,
+    TRACEHOUND_EXTENSION: "",
+  }
+  delete env.CMONIQ_TOOLS_FILE
   return new Promise((resolveRun) => {
     execFile(
       process.execPath,
       [...nodeFlags, CLI, ...args],
-      { encoding: "utf8", env: { ...process.env, CMON_LOG_DIR: logDir }, maxBuffer: 16 * 1024 * 1024 },
+      { encoding: "utf8", env, maxBuffer: 16 * 1024 * 1024 },
       (err, stdout, stderr) => {
         const code =
           err && typeof (err as NodeJS.ErrnoException & { code?: number | string }).code === "number"

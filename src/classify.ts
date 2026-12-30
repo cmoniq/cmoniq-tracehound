@@ -38,6 +38,18 @@ export const BUILD_FRESHNESS_STATES = ["current", "superseded", "unknown"] as co
 /** One read-only build freshness state. */
 export type BuildFreshness = (typeof BUILD_FRESHNESS_STATES)[number]
 
+/** Canonical category-driven triage statuses shared across `tracehound` and `tracehound-pro`. */
+export const TRIAGE_STATUSES = [
+  "ACTIVE_FAILURE",
+  "REFUSAL_ONLY",
+  "CHATTER_ONLY",
+  "OLD_BUILD_ONLY",
+  "HEALTHY",
+] as const
+
+/** One deterministic category-driven triage status. */
+export type TriageStatus = (typeof TRIAGE_STATUSES)[number]
+
 /** Counts of entries partitioned by build freshness. */
 export interface FreshnessCounts {
   readonly current: number
@@ -260,4 +272,33 @@ export function aggregateClusterFreshness(states: Iterable<BuildFreshness>): Bui
     if (state !== "superseded") allSuperseded = false
   }
   return sawAny && allSuperseded ? "superseded" : "unknown"
+}
+
+/** Derives the headline triage status from active (non-superseded) category counts and superseded problem count. */
+export function classifyTriageStatus(input: {
+  readonly activeFailures: number
+  readonly activeRefusals: number
+  readonly activeChatter: number
+  readonly supersededProblems?: number
+}): TriageStatus {
+  if (input.activeFailures > 0) return "ACTIVE_FAILURE"
+  if (input.activeRefusals > 0) return "REFUSAL_ONLY"
+  if (input.activeChatter > 0) return "CHATTER_ONLY"
+  if ((input.supersededProblems ?? 0) > 0) return "OLD_BUILD_ONLY"
+  return "HEALTHY"
+}
+
+/** Derives the category-driven triage status of one run from its problem categories and build freshness. */
+export function classifyRunTriageStatus(
+  categories: CategoryCounts,
+  buildStatus: BuildFreshness,
+): TriageStatus {
+  const total = categories.failure + categories.refusal + categories.chatter
+  if (total === 0) return "HEALTHY"
+  if (buildStatus === "superseded") return "OLD_BUILD_ONLY"
+  return classifyTriageStatus({
+    activeFailures: categories.failure,
+    activeRefusals: categories.refusal,
+    activeChatter: categories.chatter,
+  })
 }

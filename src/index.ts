@@ -32,12 +32,15 @@ export {
   BUILD_FRESHNESS_STATES,
   classifyBuildFreshness,
   classifyProblemCategory,
+  classifyRunTriageStatus,
+  classifyTriageStatus,
   createInstalledBuildResolver,
   emptyCategoryCounts,
   emptyFreshnessCounts,
   isProblemCategory,
   PROBLEM_CATEGORIES,
   resolveInstalledBuild,
+  TRIAGE_STATUSES,
   type BuildFreshness,
   type CategoryCounts,
   type FreshnessCounts,
@@ -45,6 +48,7 @@ export {
   type MutableCategoryCounts,
   type MutableFreshnessCounts,
   type ProblemCategory,
+  type TriageStatus,
 } from "./classify.js"
 export {
   anonymizedExport,

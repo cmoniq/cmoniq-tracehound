@@ -24,11 +24,11 @@ tracehound <command> [options]
 
 | Command | Positional args | Specific flags | Description |
 | :--- | :--- | :--- | :--- |
-| `runs` | — | archive flags, `--hide-old-builds` | List archive runs ordered newest first by epoch moment with `build_status` freshness |
+| `runs` | — | archive flags, `--hide-old-builds` | List archive runs ordered newest first by epoch moment with `categories`, `triage_status`, and `build_status` freshness |
 | `session` | `<id>` | archive flags, `--siblings` | List entries matching session `<id>` ordered oldest first |
 | `trace` | `<id>` | archive flags, `--siblings` | List entries matching trace `<id>` ordered oldest first |
 | `problems` | — | archive flags, `--category`, `--hide-old-builds` | List `WARN` and `ERROR` entries ordered newest first with `category` and `build_status` |
-| `summary` | — | archive flags, `--hide-old-builds` | Count runs, lines, levels, categories, freshness, and current build per program |
+| `summary` | — | archive flags, `--hide-old-builds` | Count runs, lines, levels, categories, freshness, `triage_status`, and current build per program |
 | `export-diagnostics` | — | archive flags, `--anonymized` | Emit allowlist-only, redactor-scrubbed diagnostics JSON to `stdout` |
 | `init` | — | `--ide <ide>`, `--yes`, `--dry-run` | Register `tools.tracehound` in `cmoniq-tools.json` and install compiled IDE skills (previews without `--yes`) |
 | `update` | — | `--ide <ide>`, `--dry-run` | Refresh `tools.tracehound` registry metadata and installed IDE skills |
@@ -119,7 +119,7 @@ Output is constructed strictly from an allowlist and never reads source code, pr
 Importing `@cmoniq/cmoniq-tracehound` exposes the same read-only domain layer backing the CLI:
 
 - **Archive scanning:** `scanArchives`, `listArchiveFiles`, `readArchiveLines`, `describeArchive`, `buildIdentitiesByArchive`, `programOfArchive`, `timeOf`, `unreadableFolders`
-- **Classification & build freshness:** `classifyProblemCategory`, `isProblemCategory`, `resolveInstalledBuild`, `createInstalledBuildResolver`, `classifyBuildFreshness`, `aggregateClusterFreshness`, `PROBLEM_CATEGORIES`, `BUILD_FRESHNESS_STATES`
+- **Classification & build freshness:** `classifyProblemCategory`, `classifyTriageStatus`, `classifyRunTriageStatus`, `isProblemCategory`, `resolveInstalledBuild`, `createInstalledBuildResolver`, `classifyBuildFreshness`, `aggregateClusterFreshness`, `PROBLEM_CATEGORIES`, `BUILD_FRESHNESS_STATES`, `TRIAGE_STATUSES`
 - **Queries:** `runsResult`, `sessionResult`, `traceResult`, `problemsResult`, `summaryResult`, `filteredLines`
 - **Sibling lanes:** `composeSiblingLanes`, `SIBLING_LANES`, `attorneySessionId`, `readInstalledTools`
 - **Diagnostics export:** `buildExport`, `anonymizedExport`, `hashId`

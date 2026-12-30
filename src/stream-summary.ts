@@ -13,11 +13,13 @@ import {
 import {
   classifyBuildFreshness,
   classifyProblemCategory,
+  classifyTriageStatus,
   createInstalledBuildResolver,
   emptyCategoryCounts,
   emptyFreshnessCounts,
   type MutableCategoryCounts,
   type MutableFreshnessCounts,
+  type ProblemCategory,
 } from "./classify.js"
 import type { ProgramSummary, SummaryResult } from "./query-types.js"
 
@@ -33,12 +35,17 @@ interface SliceStats {
   end: string
 }
 
+interface ProblemRecord {
+  readonly time: number | null
+  readonly category: ProblemCategory
+}
+
 interface FileSummaryBucket {
   readonly program: string
   readonly buildId: string
   readonly maxTime: number | null
   readonly all: SliceStats
-  readonly problemTimes: readonly number[]
+  readonly problems: readonly ProblemRecord[]
   readonly currentOnly?: SliceStats
 }
 
@@ -49,6 +56,8 @@ interface ProgramAccumulator {
   errors: number
   warnings: number
   categories: MutableCategoryCounts
+  activeCategories: MutableCategoryCounts
+  supersededProblems: number
   freshness: MutableFreshnessCounts
   minOrder: number
   maxOrder: number
@@ -116,7 +125,7 @@ export function streamSummary(
     let allMaxTime = 0
     const perProg = new Map<
       string,
-      { all: SliceStats; cur: SliceStats; problemTimes: number[]; maxTime: number | null }
+      { all: SliceStats; cur: SliceStats; problems: ProblemRecord[]; maxTime: number | null }
     >()
 
     const stats = streamArchiveFile(root, file, (line) => {
@@ -127,7 +136,7 @@ export function streamSummary(
 
       let acc = perProg.get(line.program)
       if (!acc) {
-        acc = { all: emptySlice(), cur: emptySlice(), problemTimes: [], maxTime: line.time }
+        acc = { all: emptySlice(), cur: emptySlice(), problems: [], maxTime: line.time }
         perProg.set(line.program, acc)
       } else if (line.time !== null && (acc.maxTime === null || line.time > acc.maxTime)) {
         acc.maxTime = line.time
@@ -135,7 +144,7 @@ export function streamSummary(
 
       const cat = classifyProblemCategory(line)
       recordLineInto(acc.all, line, cat)
-      if (cat) acc.problemTimes.push(line.time ?? -1)
+      if (cat) acc.problems.push({ time: line.time, category: cat })
 
       const sinceStamp = resolveInstalled(line.program)?.identitySinceMs ?? null
       if (sinceStamp === null || line.time === null || line.time >= sinceStamp) {
@@ -165,7 +174,7 @@ export function streamSummary(
         buildId: resolvedBuildId,
         maxTime: acc.maxTime,
         all: acc.all,
-        problemTimes: acc.problemTimes,
+        problems: acc.problems,
         ...(resolvedBuildId === UNKNOWN_BUILD_IDENTITY ? { currentOnly: acc.cur } : {}),
       })
     }
@@ -185,6 +194,8 @@ export function streamSummary(
     const latestBuild = latestArchiveBuild.get(bucket.program)?.buildId ?? null
     let slice = bucket.all
     const bucketFreshness = emptyFreshnessCounts()
+    const bucketActive = emptyCategoryCounts()
+    let bucketSuperseded = 0
 
     if (bucket.buildId !== UNKNOWN_BUILD_IDENTITY) {
       const status = classifyBuildFreshness({
@@ -195,27 +206,39 @@ export function streamSummary(
       })
       if (hideOldBuilds && status === "superseded") continue
       bucketFreshness[status] += slice.errors + slice.warnings
+      if (status === "superseded") {
+        bucketSuperseded += slice.categories.failure + slice.categories.refusal + slice.categories.chatter
+      } else {
+        bucketActive.failure += slice.categories.failure
+        bucketActive.refusal += slice.categories.refusal
+        bucketActive.chatter += slice.categories.chatter
+      }
     } else if (hideOldBuilds && installed?.identitySinceMs !== null && installed?.identitySinceMs !== undefined) {
       if (!bucket.currentOnly || bucket.currentOnly.lines === 0) continue
       slice = bucket.currentOnly
-      for (const pt of bucket.problemTimes) {
+      for (const prob of bucket.problems) {
         const status = classifyBuildFreshness({
           buildId: UNKNOWN_BUILD_IDENTITY,
-          time: pt >= 0 ? pt : null,
+          time: prob.time,
           installed,
           latestArchiveBuildId: latestBuild,
         })
-        if (status !== "superseded") bucketFreshness[status] += 1
+        if (status !== "superseded") {
+          bucketFreshness[status] += 1
+          bucketActive[prob.category] += 1
+        }
       }
     } else {
-      for (const pt of bucket.problemTimes) {
+      for (const prob of bucket.problems) {
         const status = classifyBuildFreshness({
           buildId: UNKNOWN_BUILD_IDENTITY,
-          time: pt >= 0 ? pt : null,
+          time: prob.time,
           installed,
           latestArchiveBuildId: latestBuild,
         })
         bucketFreshness[status] += 1
+        if (status === "superseded") bucketSuperseded += 1
+        else bucketActive[prob.category] += 1
       }
     }
 
@@ -228,6 +251,8 @@ export function streamSummary(
         errors: 0,
         warnings: 0,
         categories: emptyCategoryCounts(),
+        activeCategories: emptyCategoryCounts(),
+        supersededProblems: 0,
         freshness: emptyFreshnessCounts(),
         minOrder: slice.minOrder,
         maxOrder: slice.maxOrder,
@@ -253,6 +278,10 @@ export function streamSummary(
     acc.categories.failure += slice.categories.failure
     acc.categories.refusal += slice.categories.refusal
     acc.categories.chatter += slice.categories.chatter
+    acc.activeCategories.failure += bucketActive.failure
+    acc.activeCategories.refusal += bucketActive.refusal
+    acc.activeCategories.chatter += bucketActive.chatter
+    acc.supersededProblems += bucketSuperseded
     acc.freshness.current += bucketFreshness.current
     acc.freshness.superseded += bucketFreshness.superseded
     acc.freshness.unknown += bucketFreshness.unknown
@@ -285,10 +314,16 @@ export function streamSummary(
       freshness: acc.freshness,
       current_build_id: resolveInstalled(name)?.identity ?? latestArchiveBuild.get(name)?.buildId ?? null,
       outcome: outcomeOfCounts(acc.errors, acc.warnings),
+      triage_status: classifyTriageStatus({
+        activeFailures: acc.activeCategories.failure,
+        activeRefusals: acc.activeCategories.refusal,
+        activeChatter: acc.activeCategories.chatter,
+        supersededProblems: acc.supersededProblems,
+      }),
       start: acc.start,
       end: acc.end,
     }))
-    .sort((left, right) => right.lines - left.lines)
+    .sort((left, right) => right.lines - left.lines || left.program.localeCompare(right.program))
 
   return {
     lines: totalParsed,

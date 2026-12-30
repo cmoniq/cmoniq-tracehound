@@ -24,8 +24,10 @@ function header(result: {
 function renderRuns(result: RunsResult): string[] {
   const lines = result.runs.map(
     (run) =>
-      `${run.program}  ${run.outcome}  ${run.start}  ${run.archive}  ` +
-      `${run.lines} lines, ${run.errors} errors, ${run.warnings} warnings  build ${run.build_id}` +
+      `${run.program}  ${run.triage_status}  ${run.start}  ${run.archive}  ` +
+      `${run.lines} lines, ${run.errors} errors, ${run.warnings} warnings ` +
+      `(${run.categories.failure} failures, ${run.categories.refusal} refusals, ${run.categories.chatter} chatter)  ` +
+      `build ${run.build_id}` +
       (run.build_status === "superseded" ? " [old build]" : ""),
   )
   return [header(result), ...lines]
@@ -67,7 +69,7 @@ function renderLines(result: LinesResult): string[] {
 function renderSummary(result: SummaryResult): string[] {
   const lines = result.programs.map(
     (program) =>
-      `${program.program}  ${program.outcome}  ${program.lines} lines, ` +
+      `${program.program}  ${program.triage_status}  ${program.lines} lines, ` +
       `${program.errors} errors, ${program.warnings} warnings ` +
       `(${program.categories.failure} failures, ${program.categories.refusal} refusals, ${program.categories.chatter} chatter)  ` +
       `${program.start} .. ${program.end}`,

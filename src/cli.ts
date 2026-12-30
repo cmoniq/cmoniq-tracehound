@@ -54,6 +54,7 @@ import {
   runTracehoundTelemetryCommand,
 } from "./telemetry.js"
 import { parseSince } from "./time-window.js"
+import { buildTracehoundUiLink } from "./ui-link.js"
 import { commandUsage, rootUsage } from "./usage.js"
 
 /** The exit code of a command line that was used wrongly. */
@@ -359,7 +360,10 @@ export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = p
     compose.end("composed")
   }
 
-  const result = attachLanes(outcome.result, lanes)
+  const withLanes = attachLanes(outcome.result, lanes)
+  const uiLink = options.json ? buildTracehoundUiLink(withLanes, env) : undefined
+  const result: QueryResult =
+    uiLink && withLanes.command !== "export-diagnostics" ? { ...withLanes, uiLink } : withLanes
   logger.cprint("INFO", options.json ? renderJson(result) : renderText(result))
   logger.close(0)
   finalizeTracehoundCliTelemetry(argv, 0, env)

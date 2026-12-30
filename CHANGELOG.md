@@ -2,6 +2,24 @@
 
 All notable changes to `@cmoniq/cmoniq-tracehound` are documented in this file.
 
+## 0.7.0 - 2026-12-30
+
+### Added
+
+- Add category-driven `triage_status` to summary and run listings, along with per-run category classifications.
+
+### Changed
+
+- Require `@cmoniq/cmoniq-rizzler` `^0.8.0`.
+
+### Fixed
+
+- Isolate the `tracehound` test suite from host `cmoniq-tools.json` and ambient environment variables.
+
+### Documentation
+
+- Document `triage_status` and run categories in the reference documentation.
+
 ## 0.6.0 - 2026-12-28
 
 ### Added

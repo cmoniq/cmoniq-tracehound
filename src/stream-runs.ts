@@ -10,7 +10,14 @@ import {
   type ArchiveKind,
   type ArchiveLine,
 } from "./archives.js"
-import { classifyBuildFreshness, createInstalledBuildResolver } from "./classify.js"
+import {
+  classifyBuildFreshness,
+  classifyProblemCategory,
+  classifyRunTriageStatus,
+  createInstalledBuildResolver,
+  emptyCategoryCounts,
+  type MutableCategoryCounts,
+} from "./classify.js"
 import type { RunRecord, RunsResult } from "./query-types.js"
 
 function withinWindow(line: ArchiveLine, sinceMs: number | null): boolean {
@@ -40,6 +47,7 @@ interface RawRunSummary {
   readonly levels: Record<string, number>
   readonly errors: number
   readonly warnings: number
+  readonly categories: MutableCategoryCounts
   readonly traces: readonly string[]
   readonly buildId: string
 }
@@ -78,6 +86,7 @@ export function streamRuns(
     const levels: Record<string, number> = {}
     let errors = 0
     let warnings = 0
+    const categories = emptyCategoryCounts()
     const traces: string[] = []
     const traceSet = new Set<string>()
     let buildId: string | null = null
@@ -116,6 +125,8 @@ export function streamRuns(
       levels[line.level] = (levels[line.level] ?? 0) + 1
       if (line.level === "ERROR") errors += 1
       if (line.level === "WARN") warnings += 1
+      const cat = classifyProblemCategory(line)
+      if (cat) categories[cat] += 1
       if (line.trace !== null && !traceSet.has(line.trace)) {
         traceSet.add(line.trace)
         traces.push(line.trace)
@@ -146,6 +157,7 @@ export function streamRuns(
         levels,
         errors,
         warnings,
+        categories,
         traces,
         buildId: resolvedBuildId,
       })
@@ -173,7 +185,9 @@ export function streamRuns(
       levels: run.levels,
       errors: run.errors,
       warnings: run.warnings,
+      categories: run.categories,
       outcome: outcomeOfCounts(run.errors, run.warnings),
+      triage_status: classifyRunTriageStatus(run.categories, buildStatus),
       traces: run.traces,
       build_id: run.buildId,
       build_status: buildStatus,

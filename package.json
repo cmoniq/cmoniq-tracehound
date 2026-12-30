@@ -1,6 +1,6 @@
 {
   "name": "@cmoniq/cmoniq-tracehound",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Read-only unified session & cross-tool trace inspector",
   "keywords": [
     "cmoniq",
@@ -57,7 +57,7 @@
     "compile": "npm run build:deps && rizzler compile",
     "compile:check": "npm run build:deps && rizzler compile --check",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && if [ -f ../lib/run_tests.mjs ]; then node ../lib/run_tests.mjs dist/test/*.test.js; else node --test --test-concurrency=4 dist/test/*.test.js; fi",
+    "test": "npm run build && if [ -f ../lib/run_tests.mjs ]; then node ../lib/run_tests.mjs --import ./dist/test/suite-setup.js dist/test/*.test.js; else node --test --test-concurrency=4 --import ./dist/test/suite-setup.js dist/test/*.test.js; fi",
     "test:file": "sh -c 'if [ -f ../lib/run_targeted_tests.mjs ]; then exec node ../lib/run_targeted_tests.mjs \"$@\"; else exec node --test \"$@\"; fi' --",
     "clean": "rm -rf dist"
   },
@@ -65,11 +65,11 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
-    "@cmoniq/cmoniq-config": "^0.8.0",
-    "@cmoniq/cmoniq-ide-adapter": "^0.14.0",
+    "@cmoniq/cmoniq-config": "^0.10.0",
+    "@cmoniq/cmoniq-ide-adapter": "^0.16.0",
     "@cmoniq/cmoniq-logging": "^0.7.0",
     "@cmoniq/cmoniq-redactor": "^0.2.0",
-    "@cmoniq/cmoniq-rizzler": "^0.5.0"
+    "@cmoniq/cmoniq-rizzler": "^0.8.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

@@ -8,10 +8,14 @@
  * that answers nothing is reported as failed - the lane never hides a missing answer behind an
  * empty one.
  */
-import { spawnSync } from "node:child_process"
 import { accessSync, constants } from "node:fs"
-import { join } from "node:path"
-import { cmoniqToolsPath, readCmoniqToolsRegistry } from "@cmoniq/cmoniq-config"
+import { delimiter, join } from "node:path"
+import {
+  cmoniqToolsPath,
+  readCmoniqToolsRegistry,
+  resolveWindowsExecutable,
+  spawnSyncCommand,
+} from "@cmoniq/cmoniq-config"
 
 /** The path of the registry of the tools of the machine — the one of the config layer. */
 export { cmoniqToolsPath }
@@ -76,8 +80,11 @@ export function readInstalledTools(env: NodeJS.ProcessEnv = process.env): Set<st
 
 /** True when the tool is on the PATH of the environment; a tool that is not there is not installed. */
 export function isOnPath(tool: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (process.platform === "win32") {
+    return resolveWindowsExecutable(tool, env) !== undefined
+  }
   const path = env.PATH ?? ""
-  for (const folder of path.split(":")) {
+  for (const folder of path.split(delimiter)) {
     if (folder === "") continue
     try {
       accessSync(join(folder, tool), constants.X_OK)
@@ -113,12 +120,22 @@ function runLane(
   timeoutMs: number = LANE_TIMEOUT_MS,
 ): LaneOutcome {
   const started = Date.now()
-  const result = spawnSync(lane.tool, [...args], {
-    encoding: "utf8",
-    timeout: timeoutMs,
-    maxBuffer: LANE_MAX_BUFFER,
-    env: { ...env },
-  })
+  let result
+  try {
+    result = spawnSyncCommand(lane.tool, [...args], {
+      encoding: "utf8",
+      timeout: timeoutMs,
+      maxBuffer: LANE_MAX_BUFFER,
+      env: { ...env },
+    })
+  } catch (error) {
+    const duration_ms = Date.now() - started
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : String(error),
+      duration_ms,
+    }
+  }
   const duration_ms = Date.now() - started
 
   if (result.error) {

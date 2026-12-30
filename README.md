@@ -34,7 +34,7 @@
 
 <!-- generated: public-kit.readme-glance -->
 - **Why** — Unified text and JSONL inspection · Strictly read-only with build provenance · Optional read-only sibling lanes · Allowlist-only zero-PII diagnostics → [more](#why-tracehound)
-- **Better with** — <img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" /> rattorney · <img src="./assets/companions/squirrelevant.svg" alt="" width="20" height="20" align="absmiddle" /> squirrelevant · <img src="./assets/companions/rizzstructions.svg" alt="" width="20" height="20" align="absmiddle" /> rizzstructions → [gains](#better-with-cmoniq)
+- **Better with** — <img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" /> rattorney · <img src="./assets/companions/squirrelevant.svg" alt="" width="20" height="20" align="absmiddle" /> squirrelevant → [gains](#better-with-cmoniq)
 - **Start** — `npm install -g @cmoniq/cmoniq-tracehound` then `tracehound summary --json` → [Get Started](#get-started)
 - **Surface** — `tracehound runs` · `tracehound session <id>` · `tracehound trace <id>` · `tracehound problems` · `tracehound summary` · `tracehound export-diagnostics --anonymized` · `tracehound install-skill` / `check-skill` / `remove-skill` · `tracehound uninstall` → [Interface Surface](#interface-surface)
 <!-- /generated -->
@@ -67,12 +67,12 @@ WITH tracehound — one read-only timeline across archives and installed Cmoniq 
 <!-- generated: public-kit.readme-companions -->
 ## Better with Cmoniq
 
-tracehound runs on its own. Each tool below adds a gain when it runs next to it.
+tracehound works alone. Each tool below adds a gain when used together with tracehound.
 
 <details>
-<summary><img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" />&nbsp; <strong>+ rattorney</strong> — Correlate request contracts, readings, and validations alongside log archives in one read-only session query.</summary>
+<summary><img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" />&nbsp; <strong>+ rattorney</strong> — See what you asked for and what was checked, next to the log of the same session.</summary>
 
-When you pass --siblings to tracehound session, tracehound invokes rattorney request status read-only under a 5-second timeout and attaches its JSON lane without opening rattorney's database.
+With `--siblings`, tracehound asks rattorney for the state of the requests and shows the answer next to the log. tracehound never opens the database of rattorney.
 
 ```bash
 npm install -g @cmoniq/cmoniq-rattorney
@@ -84,9 +84,9 @@ rattorney init --yes
 </details>
 
 <details>
-<summary><img src="./assets/companions/squirrelevant.svg" alt="" width="20" height="20" align="absmiddle" />&nbsp; <strong>+ squirrelevant</strong> — Inspect proxy health, cache hits, and pruning telemetry alongside every agent session.</summary>
+<summary><img src="./assets/companions/squirrelevant.svg" alt="" width="20" height="20" align="absmiddle" />&nbsp; <strong>+ squirrelevant</strong> — See how much squirrelevant cut and how often the cache helped.</summary>
 
-tracehound reads squirrelevant's cmon-logging archives, aggregates cache and cut metrics in export-diagnostics --anonymized, and queries squirrelevant doctor --json as a read-only sibling lane.
+squirrelevant logs every cut and every use of the cache. tracehound adds up the numbers.
 
 ```bash
 npm install -g @cmoniq/cmoniq-squirrelevant
@@ -97,19 +97,11 @@ squirrelevant init --yes
 
 </details>
 
-<details>
-<summary><img src="./assets/companions/rizzstructions.svg" alt="" width="20" height="20" align="absmiddle" />&nbsp; <strong>+ rizzstructions</strong> — Deliver tracehound's agent skill automatically as a compiled rizzplay without standalone skill duplication.</summary>
+**Shared with other Cmoniq tools:**
 
-tracehound compiles its rizzdeck into rizzplay/tracehound.json via @cmoniq/cmoniq-rizzler, so rizzstructions serves use-tracehound with full/brief/nudge pacing while tracehound install-skill skips managed IDEs.
-
-```bash
-npm install -g @cmoniq/cmoniq-rizzstructions
-rizzstructions init --yes
-```
-
-→ [github.com/cmoniq/cmoniq-rizzstructions](https://github.com/cmoniq/cmoniq-rizzstructions)
-
-</details>
+- **A guide for your agent** (rizzstructions): Your agent gets the guide to the tool when the work calls for the tool. You install no extra skill.
+- **Tools that report their state** (rattorney, squirrelevant, reqcoon, quotapus): Next to the log of a session, tracehound can show what the other tools report.
+- **Setup and updates** (wotter): wotter installs, updates and checks the tool for you, and shows you every step first.
 
 <sub>All Cmoniq tools: <a href="https://cmoniq.eu">cmoniq.eu</a></sub>
 <!-- /generated -->

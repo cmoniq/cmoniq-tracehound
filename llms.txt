@@ -33,7 +33,9 @@ Read-only unified session & cross-tool trace inspector.
 
 <!-- generated: public-kit.llms-companions -->
 ## Works with
-- [rattorney](https://github.com/cmoniq/cmoniq-rattorney): Correlate request contracts, readings, and validations alongside log archives in one read-only session query.
-- [squirrelevant](https://github.com/cmoniq/cmoniq-squirrelevant): Inspect proxy health, cache hits, and pruning telemetry alongside every agent session.
-- [rizzstructions](https://github.com/cmoniq/cmoniq-rizzstructions): Deliver tracehound's agent skill automatically as a compiled rizzplay without standalone skill duplication.
+- [rattorney](https://github.com/cmoniq/cmoniq-rattorney): See what you asked for and what was checked, next to the log of the same session.
+- [squirrelevant](https://github.com/cmoniq/cmoniq-squirrelevant): See how much squirrelevant cut and how often the cache helped.
+- A guide for your agent (rizzstructions): Your agent gets the guide to the tool when the work calls for the tool. You install no extra skill.
+- Tools that report their state (rattorney, squirrelevant, reqcoon, quotapus): Next to the log of a session, tracehound can show what the other tools report.
+- Setup and updates (wotter): wotter installs, updates and checks the tool for you, and shows you every step first.
 <!-- /generated -->

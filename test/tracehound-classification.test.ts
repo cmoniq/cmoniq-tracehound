@@ -14,6 +14,8 @@ import {
   aggregateClusterFreshness,
   classifyBuildFreshness,
   classifyProblemCategory,
+  classifyRunTriageStatus,
+  classifyTriageStatus,
   resolveInstalledBuild,
 } from "../src/classify.js"
 import { problemsResult, runsResult, summaryResult } from "../src/queries.js"
@@ -271,6 +273,7 @@ describe("CLI and library integration for --category and --hide-old-builds (SRQ-
       programs: {
         program: string
         current_build_id: string | null
+        triage_status: string
         categories: { failure: number; refusal: number; chatter: number }
         freshness: { current: number; superseded: number; unknown: number }
       }[]
@@ -287,8 +290,11 @@ describe("CLI and library integration for --category and --hide-old-builds (SRQ-
     const betaProg = sumAll.programs.find((p) => p.program === "beta")
     const gammaProg = sumAll.programs.find((p) => p.program === "gamma")
     assert.equal(alphaProg?.current_build_id, "cur1111111111111")
+    assert.equal(alphaProg?.triage_status, "ACTIVE_FAILURE")
     assert.equal(betaProg?.current_build_id, "beta_v2")
+    assert.equal(betaProg?.triage_status, "OLD_BUILD_ONLY")
     assert.equal(gammaProg?.current_build_id, null)
+    assert.equal(gammaProg?.triage_status, "ACTIVE_FAILURE")
 
     const sumCurRes = await runCliProc(["summary", "--dir", archivesDir, "--hide-old-builds", "--json"])
     assert.equal(sumCurRes.code, 0, sumCurRes.stderr)
@@ -297,23 +303,71 @@ describe("CLI and library integration for --category and --hide-old-builds (SRQ-
     assert.equal(sumCur.totals.runs, 4)
     assert.equal(sumCur.totals.freshness.superseded, 0)
     assert.deepEqual(sumCur.totals.freshness, { current: 4, superseded: 0, unknown: 2 })
+    assert.equal(sumCur.programs.find((p) => p.program === "beta")?.triage_status, "HEALTHY")
 
     const runsCurRes = await runCliProc(["runs", "--dir", archivesDir, "--hide-old-builds", "--json"])
     assert.equal(runsCurRes.code, 0, runsCurRes.stderr)
-    const runsCur = JSON.parse(runsCurRes.stdout) as { total: number; runs: { build_status: string }[] }
+    const runsCur = JSON.parse(runsCurRes.stdout) as {
+      total: number
+      runs: { program: string; build_status: string; triage_status: string; categories: { failure: number; refusal: number; chatter: number } }[]
+    }
     assert.equal(runsCur.total, 4)
     assert.ok(runsCur.runs.every((r) => r.build_status !== "superseded"))
+    assert.equal(runsCur.runs.find((r) => r.program === "beta")?.triage_status, "HEALTHY")
 
-    // Pure library parity
+    // Pure library parity (including triage_status and run categories)
     const scan = scanArchives(archivesDir)
-    assert.equal(
-      runsResult({ root: archivesDir, lines: scan.lines, since: null, program: null, limit: 50, hideOldBuilds: true, env: testEnv }).total,
-      4,
+    assert.deepEqual(
+      runsResult({ root: archivesDir, lines: scan.lines, since: null, program: null, limit: 50, hideOldBuilds: true, env: testEnv }).runs,
+      runsCur.runs,
     )
-    assert.equal(
-      summaryResult({ root: archivesDir, lines: scan.lines, since: null, program: null, limit: 50, hideOldBuilds: true, env: testEnv }).totals.runs,
-      4,
+    assert.deepEqual(
+      summaryResult({ root: archivesDir, lines: scan.lines, since: null, program: null, limit: 50, hideOldBuilds: true, env: testEnv }).programs,
+      sumCur.programs,
     )
+  })
+
+  it("assigns REFUSAL_ONLY and CHATTER_ONLY triage_status without mislabeling ERROR-level refusals as failures", async () => {
+    assert.equal(classifyTriageStatus({ activeFailures: 0, activeRefusals: 2, activeChatter: 1 }), "REFUSAL_ONLY")
+    assert.equal(classifyRunTriageStatus({ failure: 0, refusal: 3, chatter: 0 }, "current"), "REFUSAL_ONLY")
+    assert.equal(classifyRunTriageStatus({ failure: 0, refusal: 0, chatter: 2 }, "unknown"), "CHATTER_ONLY")
+    assert.equal(classifyRunTriageStatus({ failure: 1, refusal: 0, chatter: 0 }, "superseded"), "OLD_BUILD_ONLY")
+
+    const isoDir = mkdtempSync(join(tmpdir(), "tracehound-triage-status-"))
+    try {
+      mkdirSync(join(isoDir, "guard"), { recursive: true })
+      mkdirSync(join(isoDir, "noisy"), { recursive: true })
+      writeFileSync(
+        join(isoDir, "guard", "20261227_150000_000_guard_ERROR.log"),
+        "2026-12-27 15:00:01.000+00:00 | ERROR    | guard.cli | simon | Input refused | event=guard.input.refused | cmon_trace=01TRG1\n",
+      )
+      writeFileSync(
+        join(isoDir, "noisy", "20261227_150100_000_noisy_WARN.log"),
+        "2026-12-27 15:01:01.000+00:00 | WARN     | noisy.lock | simon | lock held | event=noisy.update.locked | cmon_trace=01TRN1\n",
+      )
+      const [sumRes, runsRes, sumText] = await Promise.all([
+        runCliProc(["summary", "--dir", isoDir, "--json"]),
+        runCliProc(["runs", "--dir", isoDir, "--json"]),
+        runCliProc(["summary", "--dir", isoDir]),
+      ])
+      assert.equal(sumRes.code, 0)
+      assert.equal(runsRes.code, 0)
+      assert.equal(sumText.code, 0)
+      const sumJson = JSON.parse(sumRes.stdout) as { programs: { program: string; outcome: string; triage_status: string }[] }
+      const runsJson = JSON.parse(runsRes.stdout) as { runs: { program: string; outcome: string; triage_status: string; categories: { failure: number; refusal: number; chatter: number } }[] }
+      const guardSum = sumJson.programs.find((p) => p.program === "guard")
+      const noisySum = sumJson.programs.find((p) => p.program === "noisy")
+      assert.equal(guardSum?.outcome, "ERROR")
+      assert.equal(guardSum?.triage_status, "REFUSAL_ONLY")
+      assert.equal(noisySum?.triage_status, "CHATTER_ONLY")
+      const guardRun = runsJson.runs.find((r) => r.program === "guard")
+      assert.equal(guardRun?.triage_status, "REFUSAL_ONLY")
+      assert.deepEqual(guardRun?.categories, { failure: 0, refusal: 1, chatter: 0 })
+      assert.match(sumText.stdout, /guard\s+REFUSAL_ONLY/)
+      assert.match(sumText.stdout, /noisy\s+CHATTER_ONLY/)
+    } finally {
+      rmSync(isoDir, { recursive: true, force: true })
+    }
   })
 
   it("refuses invalid --category values and disallowed flag placements with exit code 2", async () => {
