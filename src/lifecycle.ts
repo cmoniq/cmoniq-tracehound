@@ -8,10 +8,17 @@ import { resolve } from "node:path"
 import {
   cmoniqToolsPath,
   readCmoniqToolsRegistry,
+  readConnectionData,
+  readMapExtension,
   upsertCmoniqToolEntry,
   xdgStateHome,
   type TelemetryDoctorStatus,
 } from "@cmoniq/cmoniq-config"
+import {
+  formatDoctorConnectionLines,
+  inspectDoctorConnections,
+  type DoctorConnectionsReport,
+} from "@cmoniq/cmoniq-map"
 import type { AgenticIde } from "@cmoniq/cmoniq-ide-adapter"
 import {
   checkTracehoundSkills,
@@ -68,6 +75,7 @@ export interface TracehoundDoctorReport {
   readonly archiveDir: string
   readonly telemetry: TelemetryDoctorStatus
   readonly checks: readonly TracehoundDoctorCheck[]
+  readonly connections: DoctorConnectionsReport
 }
 
 function resolveArchiveDir(dir: string | undefined, env: NodeJS.ProcessEnv): string {
@@ -228,6 +236,11 @@ export function doctorTracehound(input: {
     archiveDir,
     telemetry: readTracehoundTelemetryStatus(env),
     checks,
+    connections: inspectDoctorConnections(
+      TOOL_NAME,
+      () => readConnectionData(env),
+      () => readMapExtension(env),
+    ),
   }
 }
 
@@ -253,7 +266,9 @@ export function renderUpdate(report: TracehoundUpdateReport): string {
 
 /** Render human-readable output for `tracehound doctor`. */
 export function renderDoctor(report: TracehoundDoctorReport): string {
-  return report.checks
-    .map((check) => `${check.ok ? "ok  " : "FAIL"} ${check.name}: ${check.detail}${check.remediation ? ` -> ${check.remediation}` : ""}`)
-    .join("\n")
+  const lines = report.checks.map(
+    (check) => `${check.ok ? "ok  " : "FAIL"} ${check.name}: ${check.detail}${check.remediation ? ` -> ${check.remediation}` : ""}`,
+  )
+  for (const line of formatDoctorConnectionLines(report.connections)) lines.push(`map  ${line}`)
+  return lines.join("\n")
 }

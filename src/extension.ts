@@ -150,6 +150,7 @@ export async function loadTracehoundExtension(
   specifier?: string,
   options: TracehoundExtensionLoadOptions = {},
 ): Promise<TracehoundExtensionLoadResult> {
+  // connection: outside — the Pro package of tracehound
   const importModule = options.importModule ?? ((target: string) => import(target))
 
   const explicit = specifier !== undefined ? specifier : env["TRACEHOUND_EXTENSION"]

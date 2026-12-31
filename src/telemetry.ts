@@ -28,6 +28,7 @@ const SKIP_CLI_TELEMETRY = new Set([
   "feedback",
   "uninstall",
   "export-diagnostics",
+  "map-layer",
   "report",
   "help",
   "--help",

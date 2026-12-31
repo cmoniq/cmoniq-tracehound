@@ -16,6 +16,7 @@ import {
   resolveWindowsExecutable,
   spawnSyncCommand,
 } from "@cmoniq/cmoniq-config"
+import { connectTo } from "@cmoniq/cmoniq-logging"
 
 /** The path of the registry of the tools of the machine — the one of the config layer. */
 export { cmoniqToolsPath }
@@ -122,6 +123,7 @@ function runLane(
   const started = Date.now()
   let result
   try {
+    connectTo(lane.tool, "cli", ["rattorney", "squirrelevant", "reqcoon", "quotapus"])
     result = spawnSyncCommand(lane.tool, [...args], {
       encoding: "utf8",
       timeout: timeoutMs,

@@ -29,7 +29,9 @@ tracehound <command> [options]
 | `trace` | `<id>` | archive flags, `--siblings` | List entries matching trace `<id>` ordered oldest first |
 | `problems` | — | archive flags, `--category`, `--hide-old-builds` | List `WARN` and `ERROR` entries ordered newest first with `category` and `build_status` |
 | `summary` | — | archive flags, `--hide-old-builds` | Count runs, lines, levels, categories, freshness, `triage_status`, and current build per program |
+| `connections` | — | `--since <window>` | Compare runtime calls recorded by `cmon-logging` (`$XDG_STATE_HOME/cmoniq/connections`) against the shared interface map, reporting `mapped`, `place`, and unrecorded declaration-proven `here` connections |
 | `export-diagnostics` | — | archive flags, `--anonymized` | Emit allowlist-only, redactor-scrubbed diagnostics JSON to `stdout` |
+| `map-layer` | — | `--dir`, `--since` (default `24h` or `all`), `--program` | Emit the sanitized `@cmoniq/cmoniq-map` `Activity` `LayerSnapshot` (runs and current vs older-build errors per part; zero prompts, paths, or session IDs) |
 | `init` | — | `--ide <ide>`, `--yes`, `--dry-run` | Register `tools.tracehound` in `cmoniq-tools.json` and install compiled IDE skills (previews without `--yes`) |
 | `update` | — | `--ide <ide>`, `--dry-run` | Refresh `tools.tracehound` registry metadata and installed IDE skills |
 | `doctor` | — | `--dir <path>`, `--ide <ide>` | Verify archive directory readability, tools-registry entry, and installed IDE skills |
@@ -47,7 +49,7 @@ Every command accepts `--json` and `-h` / `--help`. Unknown commands or flags be
 | Flag | Commands | Value | Default / Behaviour |
 | :--- | :--- | :--- | :--- |
 | `--dir <path>` | Archive commands | Directory path | `$CMON_LOG_DIR`, else `$XDG_STATE_HOME/cmon-logging`, else `~/.local/state/cmon-logging` |
-| `--since <window>` | Archive commands | ISO-8601 timestamp or relative window (`30m`, `24h`, `7d`) | All archive history |
+| `--since <window>` | Archive commands, `connections` | ISO-8601 timestamp or relative window (`30m`, `24h`, `7d`) | All archive / connection history |
 | `--program <name>` | Archive commands | Program subfolder name | All programs |
 | `--limit <n>` | Archive commands | Positive integer | `50` |
 | `--category <cat>` | `problems` (also `feedback`) | `failure`, `refusal`, or `chatter` | All categories; invalid value refuses with exit `2` |
@@ -123,6 +125,7 @@ Importing `@cmoniq/cmoniq-tracehound` exposes the same read-only domain layer ba
 - **Queries:** `runsResult`, `sessionResult`, `traceResult`, `problemsResult`, `summaryResult`, `filteredLines`
 - **Sibling lanes:** `composeSiblingLanes`, `SIBLING_LANES`, `attorneySessionId`, `readInstalledTools`
 - **Diagnostics export:** `buildExport`, `anonymizedExport`, `hashId`
+- **Activity map layer:** `scanActivityMapLayer`, `buildActivityMapLayer`, `buildUnavailableActivityLayer`, `activityPartLayerState`, `normalizeProgramToMapPart`, `renderActivityMapLayerText`, `resolveRegisteredTracehoundUiUrl`, `ACTIVITY_LAYER_ID`, `ACTIVITY_LAYER_NAME`, `ACTIVITY_LAYER_ENDPOINT`, `DEFAULT_ACTIVITY_WINDOW`, `ALL_ACTIVITY_WINDOW`
 - **CLI & skills:** `runCli`, `parseCommandLine`, `installTracehoundSkills`, `checkTracehoundSkills`, `removeTracehoundSkills`, `uninstallTracehound`
 - **Pro extension seam:** `DEFAULT_TRACEHOUND_EXTENSION`, `PRO_COMMANDS`, `isProCommand`, `loadTracehoundExtension`
 

@@ -54,9 +54,9 @@ symlinkSync(alphaScript, join(fakeBinDir, "alpha"))
 writeFileSync(
   join(archivesDir, "alpha", "20261227_100000_000_alpha_ERROR.log"),
   [
-    "2026-12-27 10:00:01.000+00:00 | ERROR    | app.run | simon | crash on old build | event=alpha.call.failed | cmon_trace=01TR000001",
-    "2026-12-27 10:00:02.000+00:00 | ERROR    | app.hook | simon | blocked push | event=alpha.hook.refused | cmon_trace=01TR000001",
-    "2026-12-27 10:00:03.000+00:00 | WARN     | cmon-logging | simon | the run finished | event=alpha.run.finished outcome=error exit_code=0 build_id=old0000000000000 | cmon_trace=01TR000001",
+    "2026-12-27 10:00:01.000+00:00 | ERROR    | app.run | operator | crash on old build | event=alpha.call.failed | cmon_trace=01TR000001",
+    "2026-12-27 10:00:02.000+00:00 | ERROR    | app.hook | operator | blocked push | event=alpha.hook.refused | cmon_trace=01TR000001",
+    "2026-12-27 10:00:03.000+00:00 | WARN     | cmon-logging | operator | the run finished | event=alpha.run.finished outcome=error exit_code=0 build_id=old0000000000000 | cmon_trace=01TR000001",
   ].join("\n") + "\n",
   "utf8",
 )
@@ -65,10 +65,10 @@ writeFileSync(
 writeFileSync(
   join(archivesDir, "alpha", "20261227_130000_000_alpha_ERROR.log"),
   [
-    "2026-12-27 13:00:01.000+00:00 | ERROR    | app.run | simon | active failure on current build | event=alpha.call.failed | cmon_trace=01TR000002",
-    "2026-12-27 13:00:02.000+00:00 | ERROR    | app.mcp | simon | unknown method | event=alpha.call.refused | cmon_trace=01TR000002",
-    "2026-12-27 13:00:03.000+00:00 | WARN     | app.lock | simon | lock held | event=alpha.update.locked | cmon_trace=01TR000002",
-    "2026-12-27 13:00:04.000+00:00 | INFO     | cmon-logging | simon | the run finished | event=alpha.run.finished outcome=error exit_code=1 build_id=cur1111111111111 | cmon_trace=01TR000002",
+    "2026-12-27 13:00:01.000+00:00 | ERROR    | app.run | operator | active failure on current build | event=alpha.call.failed | cmon_trace=01TR000002",
+    "2026-12-27 13:00:02.000+00:00 | ERROR    | app.mcp | operator | unknown method | event=alpha.call.refused | cmon_trace=01TR000002",
+    "2026-12-27 13:00:03.000+00:00 | WARN     | app.lock | operator | lock held | event=alpha.update.locked | cmon_trace=01TR000002",
+    "2026-12-27 13:00:04.000+00:00 | INFO     | cmon-logging | operator | the run finished | event=alpha.run.finished outcome=error exit_code=1 build_id=cur1111111111111 | cmon_trace=01TR000002",
   ].join("\n") + "\n",
   "utf8",
 )
@@ -77,8 +77,8 @@ writeFileSync(
 writeFileSync(
   join(archivesDir, "alpha", "session_host__ses_straddle.log"),
   [
-    "2026-12-27 11:30:00.000+00:00 | WARN     | app.focus | simon | alpha.focus.refused | cmon_trace=01TR000003 cmon_session=host:ses_straddle",
-    "2026-12-27 12:30:00.000+00:00 | WARN     | app.derive | simon | fallback used | event=alpha.derive.failed | cmon_trace=01TR000004 cmon_session=host:ses_straddle",
+    "2026-12-27 11:30:00.000+00:00 | WARN     | app.focus | operator | alpha.focus.refused | cmon_trace=01TR000003 cmon_session=host:ses_straddle",
+    "2026-12-27 12:30:00.000+00:00 | WARN     | app.derive | operator | fallback used | event=alpha.derive.failed | cmon_trace=01TR000004 cmon_session=host:ses_straddle",
   ].join("\n") + "\n",
   "utf8",
 )
@@ -87,16 +87,16 @@ writeFileSync(
 writeFileSync(
   join(archivesDir, "beta", "20261227_090000_000_beta_ERROR.log"),
   [
-    "2026-12-27 09:00:01.000+00:00 | ERROR    | beta.run | simon | old beta crash | event=beta.sync.failed | cmon_trace=01TR000005",
-    "2026-12-27 09:00:02.000+00:00 | INFO     | cmon-logging | simon | the run finished | event=beta.run.finished outcome=error exit_code=1 build_id=beta_v1 | cmon_trace=01TR000005",
+    "2026-12-27 09:00:01.000+00:00 | ERROR    | beta.run | operator | old beta crash | event=beta.sync.failed | cmon_trace=01TR000005",
+    "2026-12-27 09:00:02.000+00:00 | INFO     | cmon-logging | operator | the run finished | event=beta.run.finished outcome=error exit_code=1 build_id=beta_v1 | cmon_trace=01TR000005",
   ].join("\n") + "\n",
   "utf8",
 )
 writeFileSync(
   join(archivesDir, "beta", "20261227_140000_000_beta.log"),
   [
-    "2026-12-27 14:00:01.000+00:00 | INFO     | beta.run | simon | healthy newer build | event=beta.sync.ok | cmon_trace=01TR000006",
-    "2026-12-27 14:00:02.000+00:00 | INFO     | cmon-logging | simon | the run finished | event=beta.run.finished outcome=ok exit_code=0 build_id=beta_v2 | cmon_trace=01TR000006",
+    "2026-12-27 14:00:01.000+00:00 | INFO     | beta.run | operator | healthy newer build | event=beta.sync.ok | cmon_trace=01TR000006",
+    "2026-12-27 14:00:02.000+00:00 | INFO     | cmon-logging | operator | the run finished | event=beta.run.finished outcome=ok exit_code=0 build_id=beta_v2 | cmon_trace=01TR000006",
   ].join("\n") + "\n",
   "utf8",
 )
@@ -105,8 +105,8 @@ writeFileSync(
 writeFileSync(
   join(archivesDir, "gamma", "20261227_131500_000_gamma.log"),
   [
-    "2026-12-27 13:15:00.000+00:00 | WARN     | adapter | simon | an event of OpenCode was dropped | cmon_trace=01TR000007",
-    "2026-12-27 13:15:01.000+00:00 | ERROR    | adapter | simon | untyped error without event | cmon_trace=01TR000007",
+    "2026-12-27 13:15:00.000+00:00 | WARN     | adapter | operator | an event of OpenCode was dropped | cmon_trace=01TR000007",
+    "2026-12-27 13:15:01.000+00:00 | ERROR    | adapter | operator | untyped error without event | cmon_trace=01TR000007",
   ].join("\n") + "\n",
   "utf8",
 )
@@ -339,11 +339,11 @@ describe("CLI and library integration for --category and --hide-old-builds (SRQ-
       mkdirSync(join(isoDir, "noisy"), { recursive: true })
       writeFileSync(
         join(isoDir, "guard", "20261227_150000_000_guard_ERROR.log"),
-        "2026-12-27 15:00:01.000+00:00 | ERROR    | guard.cli | simon | Input refused | event=guard.input.refused | cmon_trace=01TRG1\n",
+        "2026-12-27 15:00:01.000+00:00 | ERROR    | guard.cli | operator | Input refused | event=guard.input.refused | cmon_trace=01TRG1\n",
       )
       writeFileSync(
         join(isoDir, "noisy", "20261227_150100_000_noisy_WARN.log"),
-        "2026-12-27 15:01:01.000+00:00 | WARN     | noisy.lock | simon | lock held | event=noisy.update.locked | cmon_trace=01TRN1\n",
+        "2026-12-27 15:01:01.000+00:00 | WARN     | noisy.lock | operator | lock held | event=noisy.update.locked | cmon_trace=01TRN1\n",
       )
       const [sumRes, runsRes, sumText] = await Promise.all([
         runCliProc(["summary", "--dir", isoDir, "--json"]),

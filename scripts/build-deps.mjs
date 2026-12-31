@@ -38,6 +38,7 @@ function workspacesRoot(from) {
 
 /** Run a command and stop the script when the command fails. */
 function run(command, args, cwd, what) {
+  // connection: outside — the build of the packages
   const result = spawnSync(command, args, { cwd, stdio: "inherit" })
   if (result.status !== 0) {
     console.error(`ERROR: ${what} failed.`)

@@ -10,7 +10,9 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { xdgStateHome } from "@cmoniq/cmoniq-config"
 import { createLogger, type Logger } from "@cmoniq/cmoniq-logging"
+import { runMapLayerCliCommand } from "./activity-map-cli.js"
 import { isProCommand, loadTracehoundExtension } from "./extension.js"
+import { runConnectionsCommand } from "./connections-command.js"
 import { parseCommandLine, type TracehoundOptions } from "./options.js"
 import type { LinesResult, QueryResult } from "./queries.js"
 import { RedactorFailure } from "./diagnostics.js"
@@ -106,14 +108,19 @@ function attachLanes(result: QueryResult, lanes: readonly LaneResult[] | undefin
   return { ...(result as LinesResult), lanes }
 }
 
-/**
- * Runs one command that works on the skill of tracehound.
- *
- * The skill is compiled from the deck of the tool and written into the skill folders of the IDEs
- * by the rizzler: the command line names the IDE and reads the report of the rizzler.
- */
+const SKILL_COMMANDS = new Set([
+  "init",
+  "update",
+  "doctor",
+  "install-skill",
+  "check-skill",
+  "remove-skill",
+  "uninstall",
+] as const)
+type SkillCommandName = typeof SKILL_COMMANDS extends Set<infer T> ? T : never
+
 async function runSkillCommand(
-  command: "init" | "update" | "doctor" | "install-skill" | "check-skill" | "remove-skill" | "uninstall",
+  command: SkillCommandName,
   options: TracehoundOptions,
   env: NodeJS.ProcessEnv,
   logger: Logger,
@@ -273,28 +280,24 @@ export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = p
     logger.close(code)
     return code
   }
-  // The commands that work on the skill read no archive: they write into the skill folders.
-  if (
-    parsed.command === "init" ||
-    parsed.command === "update" ||
-    parsed.command === "doctor" ||
-    parsed.command === "install-skill" ||
-    parsed.command === "check-skill" ||
-    parsed.command === "remove-skill" ||
-    parsed.command === "uninstall"
-  ) {
-    const code = await runSkillCommand(parsed.command, options, env, logger)
+  if (SKILL_COMMANDS.has(parsed.command as SkillCommandName)) {
+    const code = await runSkillCommand(parsed.command as SkillCommandName, options, env, logger)
     finalizeTracehoundCliTelemetry(argv, code, env)
     return code
   }
-  // The export exists only in its anonymized form: there is no other export to ask for.
   if (parsed.command === "export-diagnostics" && !options.anonymized) {
     return refuse(logger, missingAnonymizedRefusal())
   }
+  if (parsed.command === "connections") {
+    const code = runConnectionsCommand({ options, env, logger, exitUsage: EXIT_USAGE, exitFailed: EXIT_FAILED })
+    if (code === 0) finalizeTracehoundCliTelemetry(argv, code, env)
+    return code
+  }
 
   const root = resolve(options.dir ?? defaultArchiveRoot(env))
-  if (options.dir !== undefined && !existsSync(root)) {
-    return refuse(logger, missingDirRefusal(root))
+  if (options.dir !== undefined && !existsSync(root)) return refuse(logger, missingDirRefusal(root))
+  if (parsed.command === "map-layer") {
+    return runMapLayerCliCommand({ root, options, argv, env, logger, refuse, fail })
   }
 
   let since: Date | null = null

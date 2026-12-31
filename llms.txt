@@ -23,6 +23,7 @@ Read-only unified session & cross-tool trace inspector.
 - `tracehound problems [--since <window>] [--program <name>] [--limit <n>] [--json]`
 - `tracehound summary [--since <window>] [--program <name>] [--json]`
 - `tracehound export-diagnostics --anonymized [--dir <path>] [--since <window>] [--program <name>] [--json]`
+- `tracehound map-layer [--dir <path>] [--since <window|all>] [--program <name>] [--json]`
 - `tracehound init [--ide <ide>] [--yes] [--dry-run] [--json]`
 - `tracehound update [--ide <ide>] [--dry-run] [--json]`
 - `tracehound doctor [--dir <path>] [--ide <ide>] [--json]`

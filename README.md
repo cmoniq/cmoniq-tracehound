@@ -36,7 +36,7 @@
 - **Why** — Unified text and JSONL inspection · Strictly read-only with build provenance · Optional read-only sibling lanes · Allowlist-only zero-PII diagnostics → [more](#why-tracehound)
 - **Better with** — <img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" /> rattorney · <img src="./assets/companions/squirrelevant.svg" alt="" width="20" height="20" align="absmiddle" /> squirrelevant → [gains](#better-with-cmoniq)
 - **Start** — `npm install -g @cmoniq/cmoniq-tracehound` then `tracehound summary --json` → [Get Started](#get-started)
-- **Surface** — `tracehound runs` · `tracehound session <id>` · `tracehound trace <id>` · `tracehound problems` · `tracehound summary` · `tracehound export-diagnostics --anonymized` · `tracehound install-skill` / `check-skill` / `remove-skill` · `tracehound uninstall` → [Interface Surface](#interface-surface)
+- **Surface** — `tracehound runs` · `tracehound session <id>` · `tracehound trace <id>` · `tracehound problems` · `tracehound summary` · `tracehound connections` · `tracehound export-diagnostics --anonymized` · `tracehound map-layer [--since <window>]` · `tracehound install-skill` / `check-skill` / `remove-skill` · `tracehound uninstall` → [Interface Surface](#interface-surface)
 <!-- /generated -->
 
 <!-- diagram-spec: ./assets/architecture.json -->
@@ -129,7 +129,9 @@ tracehound install-skill                           # 4. Install the use-tracehou
 | `tracehound trace <id>` | Show lines for one trace oldest first (`--siblings` adds sibling lanes) |
 | `tracehound problems` | Show `WARN` and `ERROR` lines ordered newest first |
 | `tracehound summary` | Aggregate runs, lines, levels, errors, warnings, and time bounds per program |
+| `tracehound connections` | Compare connections recorded by `cmon-logging` against the shared interface map (`--since <window>`, `--json`) |
 | `tracehound export-diagnostics --anonymized` | Emit allowlist-only anonymized metrics JSON to stdout (no network calls) |
+| `tracehound map-layer [--since <window>]` | Emit the sanitized `@cmoniq/cmoniq-map` Activity layer snapshot (runs and current vs older-build errors per part, default `24h`) |
 | `tracehound install-skill` / `check-skill` / `remove-skill` | Install, verify, or remove the compiled `use-tracehound` and `install-tracehound` IDE skills |
 | `tracehound uninstall` | Remove the installed IDE skills of tracehound and unregister `tracehound` from `cmoniq-tools.json` |
 

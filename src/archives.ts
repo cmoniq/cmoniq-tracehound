@@ -8,7 +8,7 @@
 import { closeSync, openSync, readdirSync, readSync, statSync, type Dirent } from "node:fs"
 import { basename, dirname, join, relative, sep } from "node:path"
 import { StringDecoder } from "node:string_decoder"
-import { parseLogLine } from "@cmoniq/cmoniq-logging"
+import { connectFrom, parseLogLine } from "@cmoniq/cmoniq-logging"
 
 /** What an archive holds: the lines of one run, or the lines of one session. */
 export type ArchiveKind = "run" | "session"
@@ -105,6 +105,7 @@ export interface ArchiveWalk {
  * without opening them. A folder that must be read and cannot be read is reported in `unreadable`.
  */
 export function walkArchiveFiles(root: string, options: ScanOptions = {}): ArchiveWalk {
+  connectFrom("logs", "file")
   const files: string[] = []
   const unreadable: string[] = []
   const program = options.program ?? null

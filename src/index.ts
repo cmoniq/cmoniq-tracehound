@@ -3,6 +3,23 @@
  * answer the questions of an agent about them.
  */
 export {
+  ACTIVITY_LAYER_ENDPOINT,
+  ACTIVITY_LAYER_ID,
+  ACTIVITY_LAYER_NAME,
+  activityPartLayerState,
+  ALL_ACTIVITY_WINDOW,
+  buildActivityMapLayer,
+  buildUnavailableActivityLayer,
+  DEFAULT_ACTIVITY_WINDOW,
+  normalizeProgramToMapPart,
+  renderActivityMapLayerText,
+  resolveRegisteredTracehoundUiUrl,
+  scanActivityMapLayer,
+  type ActivityLayerScanOutcome,
+  type BuildActivityMapLayerOptions,
+  type PartActivityCounts,
+} from "./activity-map-layer.js"
+export {
   buildIdentitiesByArchive,
   buildIdentityOfLine,
   createStreamBuffer,
@@ -27,6 +44,15 @@ export {
   type ScanOptions,
 } from "./archives.js"
 export { defaultArchiveRoot, EXIT_FAILED, EXIT_USAGE, runCli } from "./cli.js"
+export {
+  defaultConnectionsDir,
+  inspectConnections,
+  renderConnections,
+  type ConnectionsResult,
+  type InspectConnectionsOptions,
+  type RecordedConnectionEntry,
+  type UnrecordedConnectionEntry,
+} from "./connections.js"
 export {
   aggregateClusterFreshness,
   BUILD_FRESHNESS_STATES,

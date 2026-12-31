@@ -13,7 +13,9 @@ export const COMMANDS = [
   "trace",
   "problems",
   "summary",
+  "connections",
   "export-diagnostics",
+  "map-layer",
   "init",
   "update",
   "doctor",
@@ -59,7 +61,9 @@ export const COMMAND_FLAGS: Readonly<Record<CommandName, readonly string[]>> = {
   trace: ["--siblings"],
   problems: ["--category", "--hide-old-builds"],
   summary: ["--hide-old-builds"],
+  connections: ["--since"],
   "export-diagnostics": ["--anonymized"],
+  "map-layer": ["--dir", "--since", "--program"],
   init: ["--ide", "--yes", "--dry-run"],
   update: ["--ide", "--dry-run"],
   doctor: ["--dir", "--ide"],
@@ -104,7 +108,9 @@ export const COMMAND_HELP: Readonly<Record<CommandName, string>> = {
   trace: "The lines of one trace, in the order they happened",
   problems: "The WARN and ERROR lines, the newest first",
   summary: "The counts per program and level",
+  connections: "Compare connections recorded by cmon-logging with the shared interface map",
   "export-diagnostics": "The anonymized export of the archives: the counts, the timings and the hashed ids",
+  "map-layer": "Emit the sanitized cmoniq-map Activity layer snapshot (runs and current vs older-build errors per part)",
   init: "Register tracehound in the Cmoniq tools registry and install its IDE skill",
   update: "Refresh tracehound registry metadata and installed IDE skills",
   doctor: "Verify archive directory readability, tools registry entry, and installed IDE skills",
@@ -186,6 +192,9 @@ export function flagLabel(flag: string): string {
 /** What the value of a flag is; undefined when the flag takes no value. */
 export function acceptedValueOf(flag: string, command?: CommandName): string | undefined {
   if (flag === "--category" && command === "feedback") return "a feedback category name"
+  if (flag === "--since" && command === "map-layer") {
+    return "an ISO timestamp (2026-12-12T00:00:00Z), a window (30m, 24h, 7d), or all"
+  }
   return FLAG_VALUES[flag]
 }
 
@@ -198,7 +207,9 @@ export function flagHelp(flags: readonly string[], command?: CommandName): strin
         ? "Only problem lines in that category (failure, refusal, chatter)"
         : flag === "--category" && command === "feedback"
           ? "Feedback category (praise, false_refusal, deadlock, install_stall, cli_error, docs_gap, feature_request, uninstall, other)"
-          : (FLAG_DESCRIPTIONS[flag] ?? "")
+          : flag === "--since" && command === "map-layer"
+            ? "Only what happened since the window (default: 24h; an ISO timestamp, 30m, 24h, 7d, or all)"
+            : (FLAG_DESCRIPTIONS[flag] ?? "")
     return `  ${label.padEnd(18)}${description}`
   })
 }

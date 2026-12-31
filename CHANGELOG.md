@@ -2,6 +2,16 @@
 
 All notable changes to `@cmoniq/cmoniq-tracehound` are documented in this file.
 
+## 0.8.0 - 2026-12-31
+
+### Added
+
+- Provide the Activity map layer for cross-tool system maps.
+
+### Documentation
+
+- Document the tracehound Activity map layer.
+
 ## 0.7.0 - 2026-12-30
 
 ### Added
