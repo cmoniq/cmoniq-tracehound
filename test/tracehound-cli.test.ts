@@ -201,7 +201,7 @@ describe("the result of a command", { concurrency: 6 }, () => {
     assert.equal(parsed.totals.warnings, 2)
   })
 
-  it("answers with the lines of a trace and with the problems", async () => {
+  it("answers with the lines of a trace and with the problems (WF-TRH-01)", async () => {
     const [trace, problems] = await Promise.all([
       run(["trace", "01JTRACE2", "--dir", archives, "--json"]),
       run(["problems", "--dir", archives, "--json"]),
@@ -217,6 +217,64 @@ describe("the result of a command", { concurrency: 6 }, () => {
     const result = await run(["session", "ses_one", "--dir", archives, "--json"])
     assert.equal(result.code, 0)
     assert.equal((JSON.parse(result.stdout) as { total: number }).total, 5)
+  })
+
+  it("finds a session by its whole id only, with or without the host, and reads its whole archive (SRQ-TRH-003, WF-TRH-01)", async () => {
+    const dir = join(workDir, "session-ids")
+    mkdirSync(join(dir, "hooks"), { recursive: true })
+    const line = (session: string, second: string, key: string): void =>
+      writeFileSync(
+        join(dir, "hooks", `session_${session}.log`),
+        [
+          `2026-01-01 12:00:${second}.000+00:00 | INFO     | hooks:run:1 | tester | keyless | event=hooks.keyless`,
+          `2026-01-01 12:01:${second}.000+00:00 | INFO     | hooks:run:1 | tester | keyed | event=hooks.keyed | cmon_session=${key}`,
+          "",
+        ].join("\n"),
+        "utf8",
+      )
+    line("host__ab12-one", "01", "host:ab12-one")
+    line("host__ab12-two", "02", "host:ab12-two")
+
+    const total = async (id: string): Promise<number> => {
+      const result = await run(["session", id, "--dir", dir, "--json"])
+      assert.equal(result.code, 0, `${id}: ${result.stderr}`)
+      return (JSON.parse(result.stdout) as { total: number }).total
+    }
+    assert.deepEqual(await Promise.all([total("ab12-one"), total("host:ab12-one")]), [2, 2])
+
+    for (const partial of ["ab12", "b12-one", "one", "host"]) {
+      const result = await run(["session", partial, "--dir", dir, "--json"])
+      assert.equal(result.code, 1, `the partial id ${partial} matched: ${result.stdout}`)
+    }
+  })
+
+  it("fails for an id without a line and names the id and the filters, but keeps the sibling lanes (SRQ-TRH-003, WF-TRH-01)", async () => {
+    const [session, trace, filtered, lanes, emptyMachine] = await Promise.all([
+      run(["session", "ses_none", "--dir", archives, "--json"]),
+      run(["trace", "01JNONE", "--dir", archives]),
+      run(["trace", "01JTRACE2", "--dir", archives, "--since", "2026-06-01T00:00:00Z", "--program", "other", "--json"]),
+      run(["session", "ses_none", "--dir", archives, "--siblings", "--json"], {
+        CMONIQ_TOOLS_FILE: join(workDir, "no-tools.json"),
+      }),
+      run(["session", "ses_none", "--json"], { CMON_LOG_DIR: join(workDir, "never-written") }),
+    ])
+    for (const result of [session, trace, filtered]) {
+      assert.equal(result.code, 1)
+      assert.equal(result.stdout, "")
+    }
+    assert.match(session.stderr, /session "ses_none"/)
+    assert.match(trace.stderr, /trace "01JNONE"/)
+    assert.match(filtered.stderr, /trace "01JTRACE2"/)
+    assert.match(filtered.stderr, /--since 2026-06-01T00:00:00Z/)
+    assert.match(filtered.stderr, /--program other/)
+
+    assert.equal(lanes.code, 0, lanes.stderr)
+    const withLanes = JSON.parse(lanes.stdout) as { total: number; lanes: unknown[] }
+    assert.equal(withLanes.total, 0)
+    assert.ok(withLanes.lanes.length > 0)
+
+    assert.equal(emptyMachine.code, 0, emptyMachine.stderr)
+    assert.equal((JSON.parse(emptyMachine.stdout) as { total: number }).total, 0)
   })
 
   it("names the identity of the build that the archives recorded", async () => {
@@ -245,7 +303,7 @@ describe("the result of a command", { concurrency: 6 }, () => {
 })
 
 describe("a folder that cannot be read", () => {
-  it("fails with 1 instead of answering with fewer archives than there are", async () => {
+  it("fails with 1 instead of answering with fewer archives than there are (WF-TRH-01)", async () => {
     // A folder the process may not read is not an empty folder: the answer would be a lie.
     const locked = mkdtempSync(join(tmpdir(), "tracehound-locked-"))
     const programDir = join(locked, "locked")

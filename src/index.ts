@@ -25,6 +25,8 @@ export {
   createStreamBuffer,
   describeArchive,
   isArchiveName,
+  isArchiveOfSession,
+  isLineOfSession,
   isRunEndLine,
   listArchiveFiles,
   programOfArchive,

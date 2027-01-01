@@ -153,7 +153,7 @@ describe("the lanes of the sibling tools", { concurrency: 4 }, () => {
     assert.match(squirrelevant?.reason ?? "", /the tool is not installed on this machine/)
   })
 
-  it("reports the tool that gives no answer instead of hiding it", async () => {
+  it("reports the tool that gives no answer instead of hiding it (WF-TRH-01)", async () => {
     const fx = makeCaseFixture()
     fx.writeStub("rattorney")
     fx.writeFailingStub("squirrelevant")

@@ -65,9 +65,9 @@ answer, so the answer would be a lie.
    ```bash
    tracehound trace 01JABCDEF --json
    ```
-4. **Read the story of one session.** The session id names the lines of a whole session:
+4. **Read the story of one session.** Give the whole id without its host: tools log one session under different hosts, and a part of an id is refused:
    ```bash
-   tracehound session host:ses_123 --json
+   tracehound session ses_123 --json
    ```
 
 Every result that reads the archives carries the same fields: `command`, `dir`, `since`,

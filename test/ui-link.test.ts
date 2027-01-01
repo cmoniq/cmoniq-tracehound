@@ -15,8 +15,8 @@ describe("tracehound CLI uiLink handoffs", () => {
     writeFileSync(
       join(logDir, "demo.log"),
       [
-        "2026-12-28 12:00:00.000 | INFO | demo | app.start | started | session=ses-99 trace=tr-7",
-        "2026-12-28 12:00:01.000 | ERROR | demo | app.fail | boom | session=ses-99 trace=tr-7",
+        "2026-12-28 12:00:00.000+00:00 | INFO     | demo:run:1 | tester | started | event=app.start | cmon_trace=tr-7 | cmon_session=ses-99",
+        "2026-12-28 12:00:01.000+00:00 | ERROR    | demo:run:1 | tester | boom | event=app.fail | cmon_trace=tr-7 | cmon_session=ses-99",
       ].join("\n") + "\n",
       "utf8",
     )

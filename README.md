@@ -141,7 +141,7 @@ tracehound install-skill                           # 4. Install the use-tracehou
 | Document | What's Inside |
 | :--- | :--- |
 | **[Quickstart Guide](docs/quickstart.md)** | 5-minute install, copy-paste agent setup prompt, archive queries, sibling lanes, anonymized export, and IDE skill setup |
-| **[Technical Reference](docs/reference.md)** | Complete CLI commands and flags, exit codes, JSON output schemas, sibling-lane protocol, allowlist-only export schema, and TypeScript API |
+| **[Technical Reference](docs/reference.md)** | Complete CLI commands and flags, exit codes, JSON output schemas, sibling-lane protocol, connection liveness inspection, allowlist-only export schema, and TypeScript API |
 | **[`llms.txt`](llms.txt)** | Compact machine-friendly entry point for coding agents |
 
 ## License

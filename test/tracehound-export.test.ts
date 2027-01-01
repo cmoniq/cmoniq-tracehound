@@ -155,7 +155,7 @@ describe("the anonymized export", () => {
     assert.equal(result.stdout.includes("01JTRACETELE"), false)
   })
 
-  it("carries no code, no path, no prompt and no hostname", async () => {
+  it("carries no code, no path, no prompt and no hostname (WF-TRH-02)", async () => {
     const result = await run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"])
     assert.equal(result.code, 0)
 
@@ -194,7 +194,7 @@ describe("the anonymized export", () => {
     assert.equal(result.stdout.includes("dev@example.com"), false)
   })
 
-  it("refuses the export without the flag that makes it anonymized", async () => {
+  it("refuses the export without the flag that makes it anonymized (WF-TRH-02)", async () => {
     const result = await run(["export-diagnostics", "--dir", archives, "--json"])
     assert.equal(result.code, 2)
     assert.match(result.stderr, /^REFUSED:/m)
@@ -277,7 +277,7 @@ describe("the anonymized export", () => {
     assert.equal(parsed.command, "export-diagnostics")
   })
 
-  it("writes no export and reports the failure when the redactor of the family fails", async () => {
+  it("writes no export and reports the failure when the redactor of the family fails (WF-TRH-02)", async () => {
     const result = await run(["export-diagnostics", "--anonymized", "--dir", archives, "--json"], "redactor")
     assert.notEqual(result.code, 0)
     assert.equal(result.stdout.trim(), "")

@@ -25,8 +25,8 @@ tracehound <command> [options]
 | Command | Positional args | Specific flags | Description |
 | :--- | :--- | :--- | :--- |
 | `runs` | — | archive flags, `--hide-old-builds` | List archive runs ordered newest first by epoch moment with `categories`, `triage_status`, and `build_status` freshness |
-| `session` | `<id>` | archive flags, `--siblings` | List entries matching session `<id>` ordered oldest first |
-| `trace` | `<id>` | archive flags, `--siblings` | List entries matching trace `<id>` ordered oldest first |
+| `session` | `<id>` | archive flags, `--siblings` | List entries of the session with the whole `<id>` (with or without its `<host>:`) ordered oldest first; exit `1` when no entry matches |
+| `trace` | `<id>` | archive flags, `--siblings` | List entries matching trace `<id>` ordered oldest first; exit `1` when no entry matches |
 | `problems` | — | archive flags, `--category`, `--hide-old-builds` | List `WARN` and `ERROR` entries ordered newest first with `category` and `build_status` |
 | `summary` | — | archive flags, `--hide-old-builds` | Count runs, lines, levels, categories, freshness, `triage_status`, and current build per program |
 | `connections` | — | `--since <window>` | Compare runtime calls recorded by `cmon-logging` (`$XDG_STATE_HOME/cmoniq/connections`) against the shared interface map, reporting `mapped`, `place`, and unrecorded declaration-proven `here` connections |

@@ -210,7 +210,7 @@ describe("build freshness resolution and classification (SRQ-TRH-017)", () => {
 })
 
 describe("CLI and library integration for --category and --hide-old-builds (SRQ-TRH-017)", () => {
-  it("classifies problems, filters by --category and --hide-old-builds, and keeps unknown visible", async () => {
+  it("classifies problems, filters by --category and --hide-old-builds, and keeps unknown visible (WF-TRH-01)", async () => {
     const beforeFiles = readdirSync(join(archivesDir, "alpha")).sort()
 
     const allRes = await runCliProc(["problems", "--dir", archivesDir, "--json"])

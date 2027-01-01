@@ -58,6 +58,7 @@ import {
 import { parseSince } from "./time-window.js"
 import { buildTracehoundUiLink } from "./ui-link.js"
 import { commandUsage, rootUsage } from "./usage.js"
+import { refuseUnknownId } from "./unknown-id-refusal.js"
 
 /** The exit code of a command line that was used wrongly. */
 export const EXIT_USAGE = 2
@@ -346,6 +347,9 @@ export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv = p
   if (!outcome.ok) {
     return fail(logger, unreadableDirRefusal(outcome.unreadable))
   }
+
+  const unknownId = refuseUnknownId(outcome.result, parsed.id ?? "", root, options)
+  if (unknownId !== undefined) return fail(logger, unknownId)
 
   let lanes: readonly LaneResult[] | undefined
   if (options.siblings && (parsed.command === "session" || parsed.command === "trace")) {

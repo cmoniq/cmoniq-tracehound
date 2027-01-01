@@ -1,7 +1,7 @@
 /**
  * The pure in-memory queries of tracehound: runs, session, trace, problems, and summary.
  */
-import { buildIdentitiesByArchive, UNKNOWN_BUILD_IDENTITY, type ArchiveLine } from "./archives.js"
+import { buildIdentitiesByArchive, isLineOfSession, UNKNOWN_BUILD_IDENTITY, type ArchiveLine } from "./archives.js"
 import {
   classifyBuildFreshness,
   classifyProblemCategory,
@@ -175,11 +175,8 @@ export function sessionResult(
   lanes?: readonly LaneResult[],
 ): LinesResult {
   const identities = buildIdentitiesByArchive(context.lines)
-  const lines = filteredLines(context).filter(
-    (line) =>
-      (line.sessionKey !== null &&
-        (line.sessionKey === id || line.sessionKey.endsWith(`:${id}`))) ||
-      (line.session !== null && line.session.includes(id)),
+  const lines = filteredLines(context).filter((line) =>
+    isLineOfSession(line.sessionKey, line.session, id),
   )
   return {
     command: "session",

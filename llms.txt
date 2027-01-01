@@ -8,7 +8,7 @@ Read-only unified session & cross-tool trace inspector.
 ## Entry points
 - [README](README.md): Overview, highlights, quick start, and companions.
 - [Quickstart guide](docs/quickstart.md): 5-minute install, copy-paste agent setup prompt, archive queries, sibling lanes, anonymized export, and IDE skill setup
-- [Technical reference](docs/reference.md): Complete CLI commands and flags, exit codes, JSON output schemas, sibling-lane protocol, allowlist-only export schema, and TypeScript API
+- [Technical reference](docs/reference.md): Complete CLI commands and flags, exit codes, JSON output schemas, sibling-lane protocol, connection liveness inspection, allowlist-only export schema, and TypeScript API
 <!-- /generated -->
 - [Architecture diagram spec](assets/architecture.json): Machine-readable read-only trace pipeline (`cmon-logging` archives, optional sibling lanes, timeline views, zero-PII diagnostics).
 

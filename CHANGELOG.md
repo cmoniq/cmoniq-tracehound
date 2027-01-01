@@ -2,6 +2,16 @@
 
 All notable changes to `@cmoniq/cmoniq-tracehound` are documented in this file.
 
+## 0.8.1 - 2027-01-01
+
+### Changed
+
+- `tracehound session` now matches whole session IDs (without substring collisions across hosts) and exits with an error when no matching session is found.
+
+### Documentation
+
+- Updated reference docs and `README.md` with whole session ID matching, connection liveness inspection, and documented user workflows (`WORKFLOWS.md`).
+
 ## 0.8.0 - 2026-12-31
 
 ### Added

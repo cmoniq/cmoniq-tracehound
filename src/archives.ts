@@ -183,6 +183,26 @@ export function programOfArchive(fileName: string, folderName: string): {
   return { program: program === "" ? folderName : program, kind: "run", session: null }
 }
 
+/** How the name of a session archive writes the `:` of a session id: a file name cannot hold a `:`. */
+const ARCHIVE_NAME_COLON = "__"
+
+/** True when the archive is the session archive of the whole id, given with or without its host. */
+export function isArchiveOfSession(archiveSession: string | null, id: string): boolean {
+  if (archiveSession === null) return false
+  const name = id.replaceAll(":", ARCHIVE_NAME_COLON)
+  return archiveSession === name || archiveSession.endsWith(`${ARCHIVE_NAME_COLON}${name}`)
+}
+
+/** True when a line belongs to the session of the whole id: the line names it, or its archive does. */
+export function isLineOfSession(
+  sessionKey: string | null,
+  archiveSession: string | null,
+  id: string,
+): boolean {
+  if (sessionKey !== null && (sessionKey === id || sessionKey.endsWith(`:${id}`))) return true
+  return isArchiveOfSession(archiveSession, id)
+}
+
 /** The identity of the archive at a path, seen from the folder that was read. */
 export function describeArchive(root: string, filePath: string): ArchiveIdentity {
   const segments = relative(root, filePath).split(sep)

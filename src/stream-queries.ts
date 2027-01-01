@@ -5,6 +5,8 @@
 import {
   buildIdentityOfLine,
   createStreamBuffer,
+  isArchiveOfSession,
+  isLineOfSession,
   RUN_FINISHED_EVENT,
   streamArchiveFile,
   UNKNOWN_BUILD_IDENTITY,
@@ -81,9 +83,7 @@ function streamFilteredEntity(
     let pendingEndRaw: string | null = null
     let fileMatched = false
     const shouldParseRaw = (raw: string, identity: ArchiveIdentity): boolean => {
-      if (command === "session" && identity.session !== null && identity.session.includes(id)) {
-        return true
-      }
+      if (command === "session" && isArchiveOfSession(identity.session, id)) return true
       if (raw.includes(id) || raw.includes(escapedId)) return true
       if (pendingEndRaw === null && raw.includes(RUN_FINISHED_EVENT)) pendingEndRaw = raw
       return false
@@ -98,9 +98,7 @@ function streamFilteredEntity(
         const isMatch =
           command === "trace"
             ? line.trace === id
-            : (line.sessionKey !== null &&
-                (line.sessionKey === id || line.sessionKey.endsWith(`:${id}`))) ||
-              (line.session !== null && line.session.includes(id))
+            : isLineOfSession(line.sessionKey, line.session, id)
         if (!isMatch) return
         fileMatched = true
         matched.push(line)
